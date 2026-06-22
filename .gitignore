@@ -34,6 +34,9 @@ __pycache__/
 work/rice_price_api/data/raw/
 work/rice_price_api/data/tmp/
 
+# レビュー・設計確認用のローカル資料
+docs/
+
 # 生成済み圧縮コピー・サイズ確認ファイル
 outputs/rice-dashboard/data/*.gz
 outputs/rice-dashboard/data/sizes.json

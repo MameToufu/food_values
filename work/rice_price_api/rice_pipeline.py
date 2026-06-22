@@ -4,13 +4,121 @@ import gzip
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Literal, TypeAlias, TypedDict
+
+
+JsonValue: TypeAlias = str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
+JsonObject: TypeAlias = dict[str, JsonValue]
+
+
+class Prefecture(TypedDict):
+    prefecture_code: str
+    prefecture_name: str
+    capital_city: str
+    representative_area_code: str
+
+
+class RepresentativeAreaHistoryRow(TypedDict):
+    prefecture_code: str
+    area_code: str
+    valid_from_year: int
+    valid_to_year: int | None
+    note: str
+
+
+class PublicPrefecture(TypedDict):
+    prefecture_code: str
+    prefecture_name: str
+    capital_city: str
+    current_representative_area_code: str
+
+
+class PublicRepresentativeArea(TypedDict):
+    prefecture_code: str
+    prefecture_name: str
+    area_code: str
+    valid_from_year: int
+    valid_to_year: int | None
+    note: str
+
+
+class ItemValidation(TypedDict):
+    item_code: str
+    item_name: str | None
+    status: Literal["found", "missing"]
+    validation_status: Literal["found", "missing"]
+    dimension_id: str | None
+    dimension_name: str | None
+    filter_param: str | None
+    is_primary_target: bool
+    include_in_dashboard: bool
+    note: str
+
+
+class PublicItem(TypedDict):
+    item_code: str
+    item_name: str | None
+    validation_status: Literal["found", "missing"]
+    is_primary_target: bool
+    include_in_dashboard: bool
+    note: str
+
+
+class AnnualPriceRow(TypedDict):
+    source_stats_data_id: str
+    source_table_name: str
+    item_code: str
+    item_name: str
+    area_code: str
+    area_name: str
+    prefecture_code: str | None
+    prefecture_name: str | None
+    year: int
+    period_type: Literal["annual_average"]
+    price_yen: int | float | None
+    unit: str
+    is_prefectural_capital: bool
+
+
+class YearRange(TypedDict):
+    start: int
+    end: int
+
+
+class ManifestFiles(TypedDict):
+    manifest: str
+    items: str
+    prefectures: str
+    prices_annual: str
+    representative_areas: str
+
+
+class PublicManifest(TypedDict):
+    schema_version: str
+    retrieved_at: str
+    generated_at: str
+    stats_data_id: str
+    source_table_name: str
+    source_url: str
+    target_items: list[str]
+    year_range: YearRange | None
+    record_count: int
+    files: ManifestFiles
+    notes: list[str]
+
+
+class PublicPayload(TypedDict):
+    manifest: PublicManifest
+    items: list[PublicItem]
+    prefectures: list[PublicPrefecture]
+    representative_areas: list[PublicRepresentativeArea]
+    prices_annual: list[AnnualPriceRow]
 
 
 STATS_DATA_ID = "0003420453"
 SOURCE_URL = "https://www.e-stat.go.jp/dbview?sid=0003420453"
 
-PREFECTURES = [
+PREFECTURES: list[Prefecture] = [
     {"prefecture_code": "01", "prefecture_name": "北海道", "capital_city": "札幌市", "representative_area_code": "01100"},
     {"prefecture_code": "02", "prefecture_name": "青森県", "capital_city": "青森市", "representative_area_code": "02201"},
     {"prefecture_code": "03", "prefecture_name": "岩手県", "capital_city": "盛岡市", "representative_area_code": "03201"},
@@ -60,14 +168,88 @@ PREFECTURES = [
     {"prefecture_code": "47", "prefecture_name": "沖縄県", "capital_city": "那覇市", "representative_area_code": "47201"},
 ]
 
-AREA_TO_PREFECTURE = {p["representative_area_code"]: p for p in PREFECTURES}
+PREFECTURE_BY_CODE: dict[str, Prefecture] = {p["prefecture_code"]: p for p in PREFECTURES}
+
+SPECIAL_REPRESENTATIVE_AREA_HISTORY: list[RepresentativeAreaHistoryRow] = [
+    {"prefecture_code": "11", "area_code": "11204", "valid_from_year": 2000, "valid_to_year": 2000, "note": "浦和市【～2001年4月】"},
+    {"prefecture_code": "11", "area_code": "11244", "valid_from_year": 2001, "valid_to_year": 2002, "note": "さいたま市【2001年5月～2003年3月】"},
+    {"prefecture_code": "11", "area_code": "11100", "valid_from_year": 2003, "valid_to_year": None, "note": "さいたま市"},
+    {"prefecture_code": "15", "area_code": "15201", "valid_from_year": 2000, "valid_to_year": 2006, "note": "新潟市【～2007年3月】"},
+    {"prefecture_code": "15", "area_code": "15100", "valid_from_year": 2007, "valid_to_year": None, "note": "新潟市"},
+    {"prefecture_code": "22", "area_code": "22201", "valid_from_year": 2000, "valid_to_year": 2004, "note": "静岡市【～2005年3月】"},
+    {"prefecture_code": "22", "area_code": "22100", "valid_from_year": 2005, "valid_to_year": None, "note": "静岡市"},
+    {"prefecture_code": "33", "area_code": "33201", "valid_from_year": 2000, "valid_to_year": 2008, "note": "岡山市【～2009年3月】"},
+    {"prefecture_code": "33", "area_code": "33100", "valid_from_year": 2009, "valid_to_year": None, "note": "岡山市"},
+    {"prefecture_code": "43", "area_code": "43201", "valid_from_year": 2000, "valid_to_year": 2011, "note": "熊本市【～2012年3月】"},
+    {"prefecture_code": "43", "area_code": "43100", "valid_from_year": 2012, "valid_to_year": None, "note": "熊本市"},
+]
+SPECIAL_REPRESENTATIVE_PREFECTURE_CODES = {row["prefecture_code"] for row in SPECIAL_REPRESENTATIVE_AREA_HISTORY}
+
+
+def build_representative_area_history() -> list[RepresentativeAreaHistoryRow]:
+    history: list[RepresentativeAreaHistoryRow] = [
+        {
+            "prefecture_code": pref["prefecture_code"],
+            "area_code": pref["representative_area_code"],
+            "valid_from_year": 2000,
+            "valid_to_year": None,
+            "note": pref["capital_city"],
+        }
+        for pref in PREFECTURES
+        if pref["prefecture_code"] not in SPECIAL_REPRESENTATIVE_PREFECTURE_CODES
+    ]
+    history.extend(SPECIAL_REPRESENTATIVE_AREA_HISTORY)
+    history.sort(key=lambda row: (row["prefecture_code"], row["valid_from_year"], row["area_code"]))
+    return history
+
+
+REPRESENTATIVE_AREA_HISTORY = build_representative_area_history()
+
+
+def public_prefectures() -> list[PublicPrefecture]:
+    return [
+        {
+            "prefecture_code": pref["prefecture_code"],
+            "prefecture_name": pref["prefecture_name"],
+            "capital_city": pref["capital_city"],
+            "current_representative_area_code": pref["representative_area_code"],
+        }
+        for pref in PREFECTURES
+    ]
+
+
+def public_representative_areas() -> list[PublicRepresentativeArea]:
+    rows: list[PublicRepresentativeArea] = []
+    for row in REPRESENTATIVE_AREA_HISTORY:
+        pref = PREFECTURE_BY_CODE[row["prefecture_code"]]
+        rows.append(
+            {
+                "prefecture_code": row["prefecture_code"],
+                "prefecture_name": pref["prefecture_name"],
+                "area_code": row["area_code"],
+                "valid_from_year": row["valid_from_year"],
+                "valid_to_year": row["valid_to_year"],
+                "note": row["note"],
+            }
+        )
+    return rows
+
+
+def prefecture_for_area_year(area_code: str, year: int) -> Prefecture | None:
+    for row in REPRESENTATIVE_AREA_HISTORY:
+        if row["area_code"] != area_code:
+            continue
+        valid_to = row["valid_to_year"]
+        if row["valid_from_year"] <= year and (valid_to is None or year <= valid_to):
+            return PREFECTURE_BY_CODE[row["prefecture_code"]]
+    return None
 
 
 def now_utc_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def ensure_list(value: Any) -> list[Any]:
+def ensure_list(value: JsonValue) -> list[JsonValue]:
     if value is None:
         return []
     if isinstance(value, list):
@@ -75,19 +257,31 @@ def ensure_list(value: Any) -> list[Any]:
     return [value]
 
 
-def class_objects(meta: dict[str, Any]) -> list[dict[str, Any]]:
-    class_inf = meta.get("GET_META_INFO", {}).get("METADATA_INF", {}).get("CLASS_INF", {})
-    return ensure_list(class_inf.get("CLASS_OBJ"))
+def as_object(value: JsonValue) -> JsonObject:
+    return value if isinstance(value, dict) else {}
 
 
-def classes_for_dimension(meta: dict[str, Any], dimension_id: str) -> list[dict[str, Any]]:
+def object_value(mapping: JsonObject, key: str) -> JsonObject:
+    return as_object(mapping.get(key))
+
+
+def object_list(value: JsonValue) -> list[JsonObject]:
+    return [item for item in ensure_list(value) if isinstance(item, dict)]
+
+
+def class_objects(meta: JsonObject) -> list[JsonObject]:
+    class_inf = object_value(object_value(object_value(meta, "GET_META_INFO"), "METADATA_INF"), "CLASS_INF")
+    return object_list(class_inf.get("CLASS_OBJ"))
+
+
+def classes_for_dimension(meta: JsonObject, dimension_id: str) -> list[JsonObject]:
     for obj in class_objects(meta):
         if obj.get("@id") == dimension_id:
-            return ensure_list(obj.get("CLASS"))
+            return object_list(obj.get("CLASS"))
     return []
 
 
-def get_code_name(meta: dict[str, Any], dimension_id: str, code: str) -> str:
+def get_code_name(meta: JsonObject, dimension_id: str, code: str) -> str:
     for cls in classes_for_dimension(meta, dimension_id):
         if str(cls.get("@code")) == str(code):
             return str(cls.get("@name", code))
@@ -106,8 +300,8 @@ def filter_param_for_dimension(dimension_id: str) -> str:
     return f"cd{dimension_id[:1].upper()}{dimension_id[1:]}"
 
 
-def table_name(meta: dict[str, Any]) -> str:
-    table = meta.get("GET_META_INFO", {}).get("METADATA_INF", {}).get("TABLE_INF", {})
+def table_name(meta: JsonObject) -> str:
+    table = object_value(object_value(object_value(meta, "GET_META_INFO"), "METADATA_INF"), "TABLE_INF")
     title = table.get("TITLE")
     if isinstance(title, dict):
         return str(title.get("$") or title.get("@name") or table.get("STAT_NAME") or "")
@@ -116,13 +310,13 @@ def table_name(meta: dict[str, Any]) -> str:
     return str(table.get("STAT_NAME") or "小売物価統計調査")
 
 
-def stats_data_id(meta: dict[str, Any]) -> str:
-    table = meta.get("GET_META_INFO", {}).get("METADATA_INF", {}).get("TABLE_INF", {})
+def stats_data_id(meta: JsonObject) -> str:
+    table = object_value(object_value(object_value(meta, "GET_META_INFO"), "METADATA_INF"), "TABLE_INF")
     return str(table.get("@id") or STATS_DATA_ID)
 
 
-def find_item_candidates(meta: dict[str, Any], item_codes: list[str]) -> dict[str, dict[str, Any]]:
-    result: dict[str, dict[str, Any]] = {}
+def find_item_candidates(meta: JsonObject, item_codes: list[str]) -> dict[str, ItemValidation]:
+    result: dict[str, ItemValidation] = {}
     for item_code in item_codes:
         match = None
         for obj in class_objects(meta):
@@ -140,8 +334,9 @@ def find_item_candidates(meta: dict[str, Any], item_codes: list[str]) -> dict[st
                 "status": "missing",
                 "validation_status": "missing",
                 "dimension_id": None,
+                "dimension_name": None,
                 "filter_param": None,
-                "is_primary_target": item_code == "1001",
+                "is_primary_target": item_code in {"01001", "1001"},
                 "include_in_dashboard": False,
                 "note": "対象表のメタ情報に品目コードが見つかりません。",
             }
@@ -149,37 +344,41 @@ def find_item_candidates(meta: dict[str, Any], item_codes: list[str]) -> dict[st
 
         obj, cls = match
         item_name = str(cls.get("@name", item_code))
+        dimension_id = str(obj.get("@id") or "")
         include = "米" in item_name
         result[item_code] = {
             "item_code": item_code,
             "item_name": item_name,
             "status": "found",
             "validation_status": "found",
-            "dimension_id": obj.get("@id"),
-            "dimension_name": obj.get("@name"),
-            "filter_param": filter_param_for_dimension(str(obj.get("@id"))),
-            "is_primary_target": item_code == "1001",
+            "dimension_id": dimension_id,
+            "dimension_name": str(obj.get("@name", "")),
+            "filter_param": filter_param_for_dimension(dimension_id),
+            "is_primary_target": item_code in {"01001", "1001"},
             "include_in_dashboard": include,
             "note": "米関連品目として表示対象に含めます。" if include else "取得可能ですが、米関連品目ではないため既定表示から除外します。",
         }
     return result
 
 
-def extract_values(stats_pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    values: list[dict[str, Any]] = []
+def extract_values(stats_pages: list[JsonObject]) -> list[JsonObject]:
+    values: list[JsonObject] = []
     for page in stats_pages:
-        data_inf = page.get("GET_STATS_DATA", {}).get("STATISTICAL_DATA", {}).get("DATA_INF", {})
-        values.extend(ensure_list(data_inf.get("VALUE")))
+        data_inf = object_value(object_value(object_value(page, "GET_STATS_DATA"), "STATISTICAL_DATA"), "DATA_INF")
+        values.extend(object_list(data_inf.get("VALUE")))
     return values
 
 
-def parse_price(value: Any) -> int | float | None:
+def parse_price(value: JsonValue) -> int | float | None:
     if value is None:
         return None
     text = str(value).replace(",", "").strip()
     if not text or text in {"-", "…", "...", "X"}:
         return None
-    number = float(text)
+    try:
+        number = float(text)
+    except ValueError:
+        return None
     return int(number) if number.is_integer() else number
 
 
@@ -193,7 +392,7 @@ def parse_year(time_code: str, time_name: str) -> int | None:
     return None
 
 
-def item_dimension_from_value(value: dict[str, Any]) -> str:
+def item_dimension_from_value(value: JsonObject) -> str:
     cat_dimensions = sorted(
         (key[1:] for key in value if key.startswith("@cat") and value.get(key)),
         reverse=True,
@@ -203,8 +402,8 @@ def item_dimension_from_value(value: dict[str, Any]) -> str:
     return "tab"
 
 
-def normalize_stat_values(meta: dict[str, Any], stats_pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
+def normalize_stat_values(meta: JsonObject, stats_pages: list[JsonObject]) -> list[AnnualPriceRow]:
+    rows: list[AnnualPriceRow] = []
     for value in extract_values(stats_pages):
         item_dimension = item_dimension_from_value(value)
         item_code = value.get(f"@{item_dimension}") if item_dimension != "tab" else value.get("@tab")
@@ -213,11 +412,11 @@ def normalize_stat_values(meta: dict[str, Any], stats_pages: list[dict[str, Any]
         time_name = get_code_name(meta, "time", time_code)
         year = parse_year(time_code, time_name)
         price = parse_price(value.get("$") or value.get("@value"))
-        pref = AREA_TO_PREFECTURE.get(area_code)
 
         if not item_code or not area_code or year is None:
             continue
 
+        pref = prefecture_for_area_year(area_code, year)
         rows.append(
             {
                 "source_stats_data_id": stats_data_id(meta),
@@ -240,14 +439,14 @@ def normalize_stat_values(meta: dict[str, Any], stats_pages: list[dict[str, Any]
 
 
 def build_public_payload(
-    meta: dict[str, Any],
-    item_validation: dict[str, dict[str, Any]],
-    rows: list[dict[str, Any]],
+    meta: JsonObject,
+    item_validation: dict[str, ItemValidation],
+    rows: list[AnnualPriceRow],
     retrieved_at: str,
     source_url: str = SOURCE_URL,
-) -> dict[str, Any]:
+) -> PublicPayload:
     years = sorted({row["year"] for row in rows})
-    items = [
+    items: list[PublicItem] = [
         {
             "item_code": item["item_code"],
             "item_name": item["item_name"],
@@ -258,13 +457,14 @@ def build_public_payload(
         }
         for item in item_validation.values()
     ]
-    files = {
+    files: ManifestFiles = {
         "manifest": "/data/manifest.json",
         "items": "/data/items.json",
         "prefectures": "/data/prefectures.json",
         "prices_annual": "/data/prices.annual.json",
+        "representative_areas": "/data/representative_areas.json",
     }
-    manifest = {
+    manifest: PublicManifest = {
         "schema_version": "1.0.0",
         "retrieved_at": retrieved_at,
         "generated_at": now_utc_iso(),
@@ -276,22 +476,23 @@ def build_public_payload(
         "record_count": len(rows),
         "files": files,
         "notes": [
-            "都道府県代表値は県庁所在地の小売価格です。",
+            "都道府県代表値は、年次ごとの代表地点履歴に基づく県庁所在地の小売価格です。",
             "e-Stat APIキーは公開JSONには含めていません。",
         ],
     }
     return {
         "manifest": manifest,
         "items": items,
-        "prefectures": PREFECTURES,
+        "prefectures": public_prefectures(),
+        "representative_areas": public_representative_areas(),
         "prices_annual": rows,
     }
 
 
-def validate_public_payload(payload: dict[str, Any]) -> list[str]:
+def validate_public_payload(payload: PublicPayload) -> list[str]:
     errors: list[str] = []
     seen = set()
-    for row in payload.get("prices_annual", []):
+    for row in payload["prices_annual"]:
         key = (row["year"], row["area_code"], row["item_code"])
         if key in seen:
             errors.append(f"duplicate price row: {key}")
@@ -299,13 +500,13 @@ def validate_public_payload(payload: dict[str, Any]) -> list[str]:
         if row["price_yen"] is not None and not isinstance(row["price_yen"], (int, float)):
             errors.append(f"price_yen is not numeric: {key}")
 
-    included_items = {item["item_code"] for item in payload.get("items", []) if item.get("include_in_dashboard")}
+    included_items = {item["item_code"] for item in payload["items"] if item["include_in_dashboard"]}
     for item_code in sorted(included_items):
-        years = {row["year"] for row in payload.get("prices_annual", []) if row["item_code"] == item_code}
+        years = {row["year"] for row in payload["prices_annual"] if row["item_code"] == item_code}
         for year in years:
             capitals = [
                 row
-                for row in payload.get("prices_annual", [])
+                for row in payload["prices_annual"]
                 if row["item_code"] == item_code and row["year"] == year and row["is_prefectural_capital"]
             ]
             if len(capitals) not in {0, 47}:
@@ -313,16 +514,17 @@ def validate_public_payload(payload: dict[str, Any]) -> list[str]:
     return errors
 
 
-def write_json(path: Path, payload: Any) -> None:
+def write_json(path: Path, payload: JsonValue) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def write_public_json(output_dir: Path, payload: dict[str, Any], write_gzip: bool = True) -> dict[str, int]:
-    files = {
+def write_public_json(output_dir: Path, payload: PublicPayload, write_gzip: bool = True) -> dict[str, int]:
+    files: dict[str, JsonValue] = {
         "manifest.json": payload["manifest"],
         "items.json": payload["items"],
         "prefectures.json": payload["prefectures"],
+        "representative_areas.json": payload["representative_areas"],
         "prices.annual.json": payload["prices_annual"],
     }
     sizes: dict[str, int] = {}

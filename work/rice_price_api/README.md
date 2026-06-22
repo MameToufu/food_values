@@ -24,6 +24,7 @@ python3 work/rice_price_api/fetch_estat.py
 - `outputs/rice-dashboard/data/manifest.json`
 - `outputs/rice-dashboard/data/items.json`
 - `outputs/rice-dashboard/data/prefectures.json`
+- `outputs/rice-dashboard/data/representative_areas.json`
 - `outputs/rice-dashboard/data/prices.annual.json`
 - サイズ確認用の gzip コピー
 

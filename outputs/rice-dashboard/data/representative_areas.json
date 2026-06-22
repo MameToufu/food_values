@@ -1,0 +1,426 @@
+[
+    {
+        "prefecture_code": "01",
+        "prefecture_name": "北海道",
+        "area_code": "01100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "札幌市"
+    },
+    {
+        "prefecture_code": "02",
+        "prefecture_name": "青森県",
+        "area_code": "02201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "青森市"
+    },
+    {
+        "prefecture_code": "03",
+        "prefecture_name": "岩手県",
+        "area_code": "03201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "盛岡市"
+    },
+    {
+        "prefecture_code": "04",
+        "prefecture_name": "宮城県",
+        "area_code": "04100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "仙台市"
+    },
+    {
+        "prefecture_code": "05",
+        "prefecture_name": "秋田県",
+        "area_code": "05201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "秋田市"
+    },
+    {
+        "prefecture_code": "06",
+        "prefecture_name": "山形県",
+        "area_code": "06201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "山形市"
+    },
+    {
+        "prefecture_code": "07",
+        "prefecture_name": "福島県",
+        "area_code": "07201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "福島市"
+    },
+    {
+        "prefecture_code": "08",
+        "prefecture_name": "茨城県",
+        "area_code": "08201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "水戸市"
+    },
+    {
+        "prefecture_code": "09",
+        "prefecture_name": "栃木県",
+        "area_code": "09201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "宇都宮市"
+    },
+    {
+        "prefecture_code": "10",
+        "prefecture_name": "群馬県",
+        "area_code": "10201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "前橋市"
+    },
+    {
+        "prefecture_code": "11",
+        "prefecture_name": "埼玉県",
+        "area_code": "11204",
+        "valid_from_year": 2000,
+        "valid_to_year": 2000,
+        "note": "浦和市【～2001年4月】"
+    },
+    {
+        "prefecture_code": "11",
+        "prefecture_name": "埼玉県",
+        "area_code": "11244",
+        "valid_from_year": 2001,
+        "valid_to_year": 2002,
+        "note": "さいたま市【2001年5月～2003年3月】"
+    },
+    {
+        "prefecture_code": "11",
+        "prefecture_name": "埼玉県",
+        "area_code": "11100",
+        "valid_from_year": 2003,
+        "valid_to_year": null,
+        "note": "さいたま市"
+    },
+    {
+        "prefecture_code": "12",
+        "prefecture_name": "千葉県",
+        "area_code": "12100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "千葉市"
+    },
+    {
+        "prefecture_code": "13",
+        "prefecture_name": "東京都",
+        "area_code": "13100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "東京都区部"
+    },
+    {
+        "prefecture_code": "14",
+        "prefecture_name": "神奈川県",
+        "area_code": "14100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "横浜市"
+    },
+    {
+        "prefecture_code": "15",
+        "prefecture_name": "新潟県",
+        "area_code": "15201",
+        "valid_from_year": 2000,
+        "valid_to_year": 2006,
+        "note": "新潟市【～2007年3月】"
+    },
+    {
+        "prefecture_code": "15",
+        "prefecture_name": "新潟県",
+        "area_code": "15100",
+        "valid_from_year": 2007,
+        "valid_to_year": null,
+        "note": "新潟市"
+    },
+    {
+        "prefecture_code": "16",
+        "prefecture_name": "富山県",
+        "area_code": "16201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "富山市"
+    },
+    {
+        "prefecture_code": "17",
+        "prefecture_name": "石川県",
+        "area_code": "17201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "金沢市"
+    },
+    {
+        "prefecture_code": "18",
+        "prefecture_name": "福井県",
+        "area_code": "18201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "福井市"
+    },
+    {
+        "prefecture_code": "19",
+        "prefecture_name": "山梨県",
+        "area_code": "19201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "甲府市"
+    },
+    {
+        "prefecture_code": "20",
+        "prefecture_name": "長野県",
+        "area_code": "20201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "長野市"
+    },
+    {
+        "prefecture_code": "21",
+        "prefecture_name": "岐阜県",
+        "area_code": "21201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "岐阜市"
+    },
+    {
+        "prefecture_code": "22",
+        "prefecture_name": "静岡県",
+        "area_code": "22201",
+        "valid_from_year": 2000,
+        "valid_to_year": 2004,
+        "note": "静岡市【～2005年3月】"
+    },
+    {
+        "prefecture_code": "22",
+        "prefecture_name": "静岡県",
+        "area_code": "22100",
+        "valid_from_year": 2005,
+        "valid_to_year": null,
+        "note": "静岡市"
+    },
+    {
+        "prefecture_code": "23",
+        "prefecture_name": "愛知県",
+        "area_code": "23100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "名古屋市"
+    },
+    {
+        "prefecture_code": "24",
+        "prefecture_name": "三重県",
+        "area_code": "24201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "津市"
+    },
+    {
+        "prefecture_code": "25",
+        "prefecture_name": "滋賀県",
+        "area_code": "25201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "大津市"
+    },
+    {
+        "prefecture_code": "26",
+        "prefecture_name": "京都府",
+        "area_code": "26100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "京都市"
+    },
+    {
+        "prefecture_code": "27",
+        "prefecture_name": "大阪府",
+        "area_code": "27100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "大阪市"
+    },
+    {
+        "prefecture_code": "28",
+        "prefecture_name": "兵庫県",
+        "area_code": "28100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "神戸市"
+    },
+    {
+        "prefecture_code": "29",
+        "prefecture_name": "奈良県",
+        "area_code": "29201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "奈良市"
+    },
+    {
+        "prefecture_code": "30",
+        "prefecture_name": "和歌山県",
+        "area_code": "30201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "和歌山市"
+    },
+    {
+        "prefecture_code": "31",
+        "prefecture_name": "鳥取県",
+        "area_code": "31201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "鳥取市"
+    },
+    {
+        "prefecture_code": "32",
+        "prefecture_name": "島根県",
+        "area_code": "32201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "松江市"
+    },
+    {
+        "prefecture_code": "33",
+        "prefecture_name": "岡山県",
+        "area_code": "33201",
+        "valid_from_year": 2000,
+        "valid_to_year": 2008,
+        "note": "岡山市【～2009年3月】"
+    },
+    {
+        "prefecture_code": "33",
+        "prefecture_name": "岡山県",
+        "area_code": "33100",
+        "valid_from_year": 2009,
+        "valid_to_year": null,
+        "note": "岡山市"
+    },
+    {
+        "prefecture_code": "34",
+        "prefecture_name": "広島県",
+        "area_code": "34100",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "広島市"
+    },
+    {
+        "prefecture_code": "35",
+        "prefecture_name": "山口県",
+        "area_code": "35203",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "山口市"
+    },
+    {
+        "prefecture_code": "36",
+        "prefecture_name": "徳島県",
+        "area_code": "36201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "徳島市"
+    },
+    {
+        "prefecture_code": "37",
+        "prefecture_name": "香川県",
+        "area_code": "37201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "高松市"
+    },
+    {
+        "prefecture_code": "38",
+        "prefecture_name": "愛媛県",
+        "area_code": "38201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "松山市"
+    },
+    {
+        "prefecture_code": "39",
+        "prefecture_name": "高知県",
+        "area_code": "39201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "高知市"
+    },
+    {
+        "prefecture_code": "40",
+        "prefecture_name": "福岡県",
+        "area_code": "40130",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "福岡市"
+    },
+    {
+        "prefecture_code": "41",
+        "prefecture_name": "佐賀県",
+        "area_code": "41201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "佐賀市"
+    },
+    {
+        "prefecture_code": "42",
+        "prefecture_name": "長崎県",
+        "area_code": "42201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "長崎市"
+    },
+    {
+        "prefecture_code": "43",
+        "prefecture_name": "熊本県",
+        "area_code": "43201",
+        "valid_from_year": 2000,
+        "valid_to_year": 2011,
+        "note": "熊本市【～2012年3月】"
+    },
+    {
+        "prefecture_code": "43",
+        "prefecture_name": "熊本県",
+        "area_code": "43100",
+        "valid_from_year": 2012,
+        "valid_to_year": null,
+        "note": "熊本市"
+    },
+    {
+        "prefecture_code": "44",
+        "prefecture_name": "大分県",
+        "area_code": "44201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "大分市"
+    },
+    {
+        "prefecture_code": "45",
+        "prefecture_name": "宮崎県",
+        "area_code": "45201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "宮崎市"
+    },
+    {
+        "prefecture_code": "46",
+        "prefecture_name": "鹿児島県",
+        "area_code": "46201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "鹿児島市"
+    },
+    {
+        "prefecture_code": "47",
+        "prefecture_name": "沖縄県",
+        "area_code": "47201",
+        "valid_from_year": 2000,
+        "valid_to_year": null,
+        "note": "那覇市"
+    }
+]

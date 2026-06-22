@@ -10,6 +10,9 @@ from rice_pipeline import (
     find_item_candidates,
     get_code_name,
     normalize_stat_values,
+    parse_price,
+    prefecture_for_area_year,
+    validate_public_payload,
 )
 
 
@@ -81,6 +84,15 @@ STATS_FIXTURE = {
 
 
 class RicePipelineTests(unittest.TestCase):
+    def test_prefecture_for_area_year_uses_representative_area_history(self):
+        self.assertEqual(prefecture_for_area_year("11204", 2000)["prefecture_name"], "埼玉県")
+        self.assertEqual(prefecture_for_area_year("11244", 2002)["prefecture_name"], "埼玉県")
+        self.assertEqual(prefecture_for_area_year("11100", 2003)["prefecture_name"], "埼玉県")
+        self.assertEqual(prefecture_for_area_year("43201", 2011)["prefecture_name"], "熊本県")
+        self.assertEqual(prefecture_for_area_year("43100", 2012)["prefecture_name"], "熊本県")
+        self.assertIsNone(prefecture_for_area_year("43201", 2012))
+        self.assertIsNone(prefecture_for_area_year("11203", 2025))
+
     def test_find_item_candidates_detects_requested_item_codes(self):
         candidates = find_item_candidates(META_FIXTURE, ["1001", "1002", "9999"])
 
@@ -143,6 +155,85 @@ class RicePipelineTests(unittest.TestCase):
         self.assertEqual([row["item_code"] for row in rows], ["01001", "01002"])
         self.assertEqual(rows[0]["item_name"], "1001 うるち米(単一原料米,「コシヒカリ」)")
 
+    def test_normalize_stat_values_uses_year_specific_representative_area_mapping(self):
+        meta = {
+            "GET_META_INFO": {
+                "METADATA_INF": {
+                    "TABLE_INF": {"@id": "0003420453", "STAT_NAME": "小売物価統計調査"},
+                    "CLASS_INF": {
+                        "CLASS_OBJ": [
+                            {"@id": "cat01", "@name": "品目", "CLASS": [{"@code": "01001", "@name": "うるち米"}]},
+                            {
+                                "@id": "area",
+                                "@name": "地域",
+                                "CLASS": [
+                                    {"@code": "43201", "@name": "熊本市【～2012年３月】"},
+                                    {"@code": "43100", "@name": "熊本市"},
+                                    {"@code": "11203", "@name": "川口市"},
+                                ],
+                            },
+                            {
+                                "@id": "time",
+                                "@name": "時間軸",
+                                "CLASS": [
+                                    {"@code": "2011000000", "@name": "2011年"},
+                                    {"@code": "2012000000", "@name": "2012年"},
+                                    {"@code": "2025000000", "@name": "2025年"},
+                                ],
+                            },
+                        ]
+                    },
+                }
+            }
+        }
+        stats = {
+            "GET_STATS_DATA": {
+                "STATISTICAL_DATA": {
+                    "DATA_INF": {
+                        "VALUE": [
+                            {"@cat01": "01001", "@area": "43201", "@time": "2011000000", "$": "4100"},
+                            {"@cat01": "01001", "@area": "43100", "@time": "2012000000", "$": "4200"},
+                            {"@cat01": "01001", "@area": "11203", "@time": "2025000000", "$": "4300"},
+                        ]
+                    }
+                }
+            }
+        }
+
+        rows = normalize_stat_values(meta, [stats])
+
+        self.assertEqual(rows[0]["prefecture_name"], "熊本県")
+        self.assertTrue(rows[0]["is_prefectural_capital"])
+        self.assertEqual(rows[1]["prefecture_name"], "熊本県")
+        self.assertTrue(rows[1]["is_prefectural_capital"])
+        self.assertIsNone(rows[2]["prefecture_name"])
+        self.assertFalse(rows[2]["is_prefectural_capital"])
+
+    def test_normalize_stat_values_skips_rows_without_parseable_time(self):
+        stats = {
+            "GET_STATS_DATA": {
+                "STATISTICAL_DATA": {
+                    "DATA_INF": {
+                        "VALUE": [
+                            {"@cat01": "1001", "@area": "01100", "$": "4180"},
+                        ]
+                    }
+                }
+            }
+        }
+
+        rows = normalize_stat_values(META_FIXTURE, [stats])
+
+        self.assertEqual(rows, [])
+
+    def test_parse_price_handles_numbers_missing_values_and_invalid_text(self):
+        self.assertEqual(parse_price("4,180"), 4180)
+        self.assertEqual(parse_price("4180"), 4180)
+        self.assertIsNone(parse_price("-"))
+        self.assertIsNone(parse_price("…"))
+        self.assertIsNone(parse_price("X"))
+        self.assertIsNone(parse_price("not-a-price"))
+
     def test_build_public_payload_contains_manifest_items_and_prices(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001", "1002"])
         rows = normalize_stat_values(META_FIXTURE, [STATS_FIXTURE])
@@ -162,6 +253,37 @@ class RicePipelineTests(unittest.TestCase):
 
         encoded = json.dumps(payload["prices_annual"], ensure_ascii=False)
         self.assertIn("東京都区部", encoded)
+
+    def test_build_public_payload_exposes_representative_area_history(self):
+        item_validation = find_item_candidates(META_FIXTURE, ["1001"])
+        rows = normalize_stat_values(META_FIXTURE, [STATS_FIXTURE])
+
+        payload = build_public_payload(
+            meta=META_FIXTURE,
+            item_validation=item_validation,
+            rows=rows,
+            retrieved_at="2026-06-22T12:00:00Z",
+        )
+
+        self.assertIn("representative_areas", payload)
+        self.assertEqual(payload["manifest"]["files"]["representative_areas"], "/data/representative_areas.json")
+        self.assertTrue(any(row["area_code"] == "43201" and row["valid_to_year"] == 2011 for row in payload["representative_areas"]))
+
+    def test_validate_public_payload_accepts_complete_year_specific_representative_rows(self):
+        item_validation = find_item_candidates(META_FIXTURE, ["1001"])
+        rows = [
+            {
+                "item_code": "1001",
+                "year": 2000,
+                "area_code": f"area{i:02d}",
+                "price_yen": 1000 + i,
+                "is_prefectural_capital": True,
+            }
+            for i in range(47)
+        ]
+        payload = build_public_payload(META_FIXTURE, item_validation, rows, "2026-06-22T12:00:00Z")
+
+        self.assertEqual(validate_public_payload(payload), [])
 
     def test_get_code_name_returns_code_when_metadata_is_missing(self):
         self.assertEqual(get_code_name(META_FIXTURE, "cat01", "9999"), "9999")
