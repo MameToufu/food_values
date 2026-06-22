@@ -193,13 +193,23 @@ def parse_year(time_code: str, time_name: str) -> int | None:
     return None
 
 
+def item_dimension_from_value(value: dict[str, Any]) -> str:
+    cat_dimensions = sorted(
+        (key[1:] for key in value if key.startswith("@cat") and value.get(key)),
+        reverse=True,
+    )
+    if cat_dimensions:
+        return cat_dimensions[0]
+    return "tab"
+
+
 def normalize_stat_values(meta: dict[str, Any], stats_pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for value in extract_values(stats_pages):
-        item_code = value.get("@cat01") or value.get("@cat02") or value.get("@tab")
+        item_dimension = item_dimension_from_value(value)
+        item_code = value.get(f"@{item_dimension}") if item_dimension != "tab" else value.get("@tab")
         area_code = str(value.get("@area", ""))
         time_code = str(value.get("@time", ""))
-        item_dimension = "cat01" if value.get("@cat01") else "cat02" if value.get("@cat02") else "tab"
         time_name = get_code_name(meta, "time", time_code)
         year = parse_year(time_code, time_name)
         price = parse_price(value.get("$") or value.get("@value"))
@@ -328,4 +338,3 @@ def write_public_json(output_dir: Path, payload: dict[str, Any], write_gzip: boo
                 fp.write(text)
             sizes[f"{filename}.gz"] = gz_path.stat().st_size
     return sizes
-

@@ -155,7 +155,7 @@ def run(args: argparse.Namespace) -> int:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Fetch and normalize e-Stat rice retail price data.")
     parser.add_argument("--stats-data-id", default=STATS_DATA_ID)
-    parser.add_argument("--items", nargs="+", default=["1001", "1002"])
+    parser.add_argument("--items", nargs="+", default=["01001", "01002"])
     parser.add_argument("--raw-dir", default="work/rice_price_api/data/raw")
     parser.add_argument("--public-dir", default="outputs/rice-dashboard/data")
     parser.add_argument("--source-url", default=SOURCE_URL)

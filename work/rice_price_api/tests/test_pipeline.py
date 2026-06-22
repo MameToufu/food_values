@@ -102,6 +102,47 @@ class RicePipelineTests(unittest.TestCase):
         self.assertEqual(rows[0]["price_yen"], 4180)
         self.assertTrue(rows[0]["is_prefectural_capital"])
 
+    def test_normalize_stat_values_prefers_more_specific_category_dimension(self):
+        meta = {
+            "GET_META_INFO": {
+                "METADATA_INF": {
+                    "TABLE_INF": {"@id": "0003420453", "STAT_NAME": "小売物価統計調査"},
+                    "CLASS_INF": {
+                        "CLASS_OBJ": [
+                            {"@id": "cat01", "@name": "品目", "CLASS": [{"@code": "0020", "@name": "米"}]},
+                            {
+                                "@id": "cat02",
+                                "@name": "銘柄",
+                                "CLASS": [
+                                    {"@code": "01001", "@name": "1001 うるち米(単一原料米,「コシヒカリ」)"},
+                                    {"@code": "01002", "@name": "1002 うるち米(単一原料米,「コシヒカリ」以外)"},
+                                ],
+                            },
+                            {"@id": "area", "@name": "地域", "CLASS": [{"@code": "13100", "@name": "東京都区部"}]},
+                            {"@id": "time", "@name": "時間軸", "CLASS": [{"@code": "2025000000", "@name": "2025年"}]},
+                        ]
+                    },
+                }
+            }
+        }
+        stats = {
+            "GET_STATS_DATA": {
+                "STATISTICAL_DATA": {
+                    "DATA_INF": {
+                        "VALUE": [
+                            {"@cat01": "0020", "@cat02": "01001", "@area": "13100", "@time": "2025000000", "$": "5000"},
+                            {"@cat01": "0020", "@cat02": "01002", "@area": "13100", "@time": "2025000000", "$": "4800"},
+                        ]
+                    }
+                }
+            }
+        }
+
+        rows = normalize_stat_values(meta, [stats])
+
+        self.assertEqual([row["item_code"] for row in rows], ["01001", "01002"])
+        self.assertEqual(rows[0]["item_name"], "1001 うるち米(単一原料米,「コシヒカリ」)")
+
     def test_build_public_payload_contains_manifest_items_and_prices(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001", "1002"])
         rows = normalize_stat_values(META_FIXTURE, [STATS_FIXTURE])

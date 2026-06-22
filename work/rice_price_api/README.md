@@ -1,6 +1,6 @@
 # 米価格 API 取得パイプライン
 
-このパイプラインは e-Stat の統計表 `0003420453` を取得し、品目コード `1001` と `1002` を検証したうえで、Cloudflare Pages で配信できる JSON を `outputs/rice-dashboard/data` に出力します。
+このパイプラインは e-Stat の統計表 `0003420453` を取得し、品目コード `01001` と `01002` を検証したうえで、Cloudflare Pages で配信できる JSON を `outputs/rice-dashboard/data` に出力します。
 
 ## 取得
 
