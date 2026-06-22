@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import re
-import subprocess
-import sys
+import subprocess  # nosec B404
 from pathlib import Path
-
 
 FORBIDDEN_FILE_PATTERNS = (
     re.compile(r"(^|/)\.env($|\.)"),
@@ -15,9 +13,9 @@ FORBIDDEN_FILE_PATTERNS = (
     re.compile(r"\.(pem|key|p12|pfx)$", re.IGNORECASE),
 )
 DIRECT_ENV_PATTERNS = (
-    "os.environ.get(\"E_STAT_APP_ID\")",
+    'os.environ.get("E_STAT_APP_ID")',
     "os.environ.get('E_STAT_APP_ID')",
-    "os.getenv(\"E_STAT_APP_ID\")",
+    'os.getenv("E_STAT_APP_ID")',
     "os.getenv('E_STAT_APP_ID')",
 )
 CONTENT_SCAN_EXEMPT_FILES = {
@@ -41,7 +39,8 @@ PLACEHOLDER_VALUES = {
 
 
 def git_candidate_files(project_root: Path) -> list[str]:
-    result = subprocess.run(
+    # The command is fixed; project_root only selects the repository inspected by this local checker.
+    result = subprocess.run(  # nosec
         ["git", "-C", str(project_root), "ls-files", "--cached", "--others", "--exclude-standard"],
         check=True,
         capture_output=True,
@@ -62,7 +61,12 @@ def is_forbidden_file(path: str) -> bool:
 
 
 def should_skip_content_scan(path: str) -> bool:
-    return path in CONTENT_SCAN_EXEMPT_FILES or path.endswith(".pyc") or "/__pycache__/" in path or path.startswith(".git/")
+    return (
+        path in CONTENT_SCAN_EXEMPT_FILES
+        or path.endswith(".pyc")
+        or "/__pycache__/" in path
+        or path.startswith(".git/")
+    )
 
 
 def find_secret_issues(project_root: Path, files: list[str] | None = None) -> list[str]:

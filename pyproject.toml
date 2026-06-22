@@ -1,0 +1,43 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["scripts", "work/rice_price_api"]
+
+[tool.ruff.lint]
+select = [
+  "B",
+  "C4",
+  "E",
+  "ERA",
+  "F",
+  "I",
+  "PTH",
+  "RET",
+  "RUF",
+  "SIM",
+  "T20",
+  "UP",
+  "W",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/check_secrets.py" = ["T201"]
+"work/rice_price_api/fetch_estat.py" = ["T201"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.pyright]
+include = ["scripts", "work/rice_price_api"]
+exclude = [
+  "**/__pycache__",
+  ".venv",
+  "work/rice_price_api/data",
+]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+
+[tool.bandit]
+exclude_dirs = ["work/rice_price_api/tests"]

@@ -31,6 +31,10 @@ python3 work/rice_price_api/fetch_estat.py
 ## 検証
 
 ```bash
+uvx ruff check .
+uvx ruff format --check .
+uvx pyright
+uvx --from "bandit[toml]" bandit -c pyproject.toml -r scripts work/rice_price_api
 python3 scripts/check_secrets.py
 python3 -m unittest discover -s work/rice_price_api/tests -v
 ```

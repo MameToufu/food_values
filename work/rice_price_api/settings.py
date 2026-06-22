@@ -4,7 +4,6 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-
 ENV_FILE_NAME = ".env"
 E_STAT_APP_ID_KEY = "E_STAT_APP_ID"
 

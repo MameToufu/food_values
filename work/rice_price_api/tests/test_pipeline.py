@@ -1,11 +1,9 @@
 import json
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from rice_pipeline import (
+from work.rice_price_api.rice_pipeline import (
+    AnnualPriceRow,
+    JsonObject,
     build_public_payload,
     find_item_candidates,
     get_code_name,
@@ -15,8 +13,7 @@ from rice_pipeline import (
     validate_public_payload,
 )
 
-
-META_FIXTURE = {
+META_FIXTURE: JsonObject = {
     "GET_META_INFO": {
         "METADATA_INF": {
             "TABLE_INF": {"@id": "0003420453", "STAT_NAME": "小売物価統計調査"},
@@ -50,7 +47,7 @@ META_FIXTURE = {
 }
 
 
-STATS_FIXTURE = {
+STATS_FIXTURE: JsonObject = {
     "GET_STATS_DATA": {
         "STATISTICAL_DATA": {
             "DATA_INF": {
@@ -84,12 +81,18 @@ STATS_FIXTURE = {
 
 
 class RicePipelineTests(unittest.TestCase):
+    def assert_prefecture_name_for_area_year(self, area_code: str, year: int, prefecture_name: str) -> None:
+        prefecture = prefecture_for_area_year(area_code, year)
+        self.assertIsNotNone(prefecture)
+        assert prefecture is not None
+        self.assertEqual(prefecture["prefecture_name"], prefecture_name)
+
     def test_prefecture_for_area_year_uses_representative_area_history(self):
-        self.assertEqual(prefecture_for_area_year("11204", 2000)["prefecture_name"], "埼玉県")
-        self.assertEqual(prefecture_for_area_year("11244", 2002)["prefecture_name"], "埼玉県")
-        self.assertEqual(prefecture_for_area_year("11100", 2003)["prefecture_name"], "埼玉県")
-        self.assertEqual(prefecture_for_area_year("43201", 2011)["prefecture_name"], "熊本県")
-        self.assertEqual(prefecture_for_area_year("43100", 2012)["prefecture_name"], "熊本県")
+        self.assert_prefecture_name_for_area_year("11204", 2000, "埼玉県")
+        self.assert_prefecture_name_for_area_year("11244", 2002, "埼玉県")
+        self.assert_prefecture_name_for_area_year("11100", 2003, "埼玉県")
+        self.assert_prefecture_name_for_area_year("43201", 2011, "熊本県")
+        self.assert_prefecture_name_for_area_year("43100", 2012, "熊本県")
         self.assertIsNone(prefecture_for_area_year("43201", 2012))
         self.assertIsNone(prefecture_for_area_year("11203", 2025))
 
@@ -115,7 +118,7 @@ class RicePipelineTests(unittest.TestCase):
         self.assertTrue(rows[0]["is_prefectural_capital"])
 
     def test_normalize_stat_values_prefers_more_specific_category_dimension(self):
-        meta = {
+        meta: JsonObject = {
             "GET_META_INFO": {
                 "METADATA_INF": {
                     "TABLE_INF": {"@id": "0003420453", "STAT_NAME": "小売物価統計調査"},
@@ -137,7 +140,7 @@ class RicePipelineTests(unittest.TestCase):
                 }
             }
         }
-        stats = {
+        stats: JsonObject = {
             "GET_STATS_DATA": {
                 "STATISTICAL_DATA": {
                     "DATA_INF": {
@@ -156,7 +159,7 @@ class RicePipelineTests(unittest.TestCase):
         self.assertEqual(rows[0]["item_name"], "1001 うるち米(単一原料米,「コシヒカリ」)")
 
     def test_normalize_stat_values_uses_year_specific_representative_area_mapping(self):
-        meta = {
+        meta: JsonObject = {
             "GET_META_INFO": {
                 "METADATA_INF": {
                     "TABLE_INF": {"@id": "0003420453", "STAT_NAME": "小売物価統計調査"},
@@ -167,7 +170,7 @@ class RicePipelineTests(unittest.TestCase):
                                 "@id": "area",
                                 "@name": "地域",
                                 "CLASS": [
-                                    {"@code": "43201", "@name": "熊本市【～2012年３月】"},
+                                    {"@code": "43201", "@name": "熊本市【~2012年3月】"},
                                     {"@code": "43100", "@name": "熊本市"},
                                     {"@code": "11203", "@name": "川口市"},
                                 ],
@@ -186,7 +189,7 @@ class RicePipelineTests(unittest.TestCase):
                 }
             }
         }
-        stats = {
+        stats: JsonObject = {
             "GET_STATS_DATA": {
                 "STATISTICAL_DATA": {
                     "DATA_INF": {
@@ -210,7 +213,7 @@ class RicePipelineTests(unittest.TestCase):
         self.assertFalse(rows[2]["is_prefectural_capital"])
 
     def test_normalize_stat_values_skips_rows_without_parseable_time(self):
-        stats = {
+        stats: JsonObject = {
             "GET_STATS_DATA": {
                 "STATISTICAL_DATA": {
                     "DATA_INF": {
@@ -267,16 +270,26 @@ class RicePipelineTests(unittest.TestCase):
 
         self.assertIn("representative_areas", payload)
         self.assertEqual(payload["manifest"]["files"]["representative_areas"], "/data/representative_areas.json")
-        self.assertTrue(any(row["area_code"] == "43201" and row["valid_to_year"] == 2011 for row in payload["representative_areas"]))
+        self.assertTrue(
+            any(row["area_code"] == "43201" and row["valid_to_year"] == 2011 for row in payload["representative_areas"])
+        )
 
     def test_validate_public_payload_accepts_complete_year_specific_representative_rows(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001"])
-        rows = [
+        rows: list[AnnualPriceRow] = [
             {
+                "source_stats_data_id": "0003420453",
+                "source_table_name": "小売物価統計調査",
                 "item_code": "1001",
+                "item_name": "うるち米",
                 "year": 2000,
                 "area_code": f"area{i:02d}",
+                "area_name": f"area{i:02d}",
+                "prefecture_code": f"{i + 1:02d}",
+                "prefecture_name": f"prefecture{i + 1:02d}",
+                "period_type": "annual_average",
                 "price_yen": 1000 + i,
+                "unit": "円",
                 "is_prefectural_capital": True,
             }
             for i in range(47)

@@ -1,12 +1,10 @@
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+from scripts.check_secrets import find_secret_issues
 
-from check_secrets import find_secret_issues
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 class CheckSecretsTests(unittest.TestCase):

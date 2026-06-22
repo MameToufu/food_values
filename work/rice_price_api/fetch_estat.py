@@ -4,16 +4,16 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from rice_pipeline import (
-    JsonObject,
     SOURCE_URL,
     STATS_DATA_ID,
+    JsonObject,
     build_public_payload,
     find_item_candidates,
     normalize_stat_values,
@@ -24,7 +24,6 @@ from rice_pipeline import (
 )
 from settings import SettingsError, load_settings
 
-
 API_BASE = "https://api.e-stat.go.jp/rest/3.0/app/json"
 
 
@@ -33,7 +32,8 @@ def request_json(endpoint: str, params: Mapping[str, str | int], retries: int = 
     last_error: Exception | None = None
     for attempt in range(retries):
         try:
-            with urlopen(url, timeout=60) as response:
+            # API_BASE is a fixed HTTPS e-Stat endpoint.
+            with urlopen(url, timeout=60) as response:  # nosec B310
                 payload = json.loads(response.read().decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise RuntimeError(f"API response root is not an object: {endpoint}")
@@ -71,7 +71,9 @@ def next_key(stats_payload: JsonObject) -> str | None:
     return str(value)
 
 
-def fetch_all_stats_pages(app_id: str, stats_data_id: str, filter_param: str, item_code: str, limit: int) -> list[JsonObject]:
+def fetch_all_stats_pages(
+    app_id: str, stats_data_id: str, filter_param: str, item_code: str, limit: int
+) -> list[JsonObject]:
     pages: list[JsonObject] = []
     start_position = None
     while True:
