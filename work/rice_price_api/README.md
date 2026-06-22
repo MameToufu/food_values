@@ -30,13 +30,16 @@ python3 work/rice_price_api/fetch_estat.py
 
 ## 検証
 
+標準の品質チェックは以下のコマンドに集約しています。
+
 ```bash
-uvx ruff check .
-uvx ruff format --check .
-uvx pyright
-uvx --from "bandit[toml]" bandit -c pyproject.toml -r scripts work/rice_price_api
-python3 scripts/check_secrets.py
-python3 -m unittest discover -s work/rice_price_api/tests -v
+python3 scripts/check_quality.py
+```
+
+初回のみ Git hooks を有効化してください。以後は通常の `git commit` 時に、標準品質チェックとコミットメッセージ形式チェックが自動実行されます。
+
+```bash
+python3 scripts/install_hooks.py
 ```
 
 取得スクリプトは raw データディレクトリ配下に `validation_errors.json` も出力します。

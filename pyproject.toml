@@ -21,7 +21,10 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"scripts/check_commit_message.py" = ["T201"]
+"scripts/check_quality.py" = ["T201"]
 "scripts/check_secrets.py" = ["T201"]
+"scripts/install_hooks.py" = ["T201"]
 "work/rice_price_api/fetch_estat.py" = ["T201"]
 
 [tool.ruff.format]
