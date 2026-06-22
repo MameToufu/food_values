@@ -1,0 +1,47 @@
+# 秘密情報・ローカル設定
+.env
+.env.*
+!.env.example
+*.secret
+*.secrets
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+SECRET/
+config.json
+config.local.json
+
+# 依存ライブラリ・仮想環境
+lib/
+libs/
+node_modules/
+vendor/
+.venv/
+venv/
+env/
+
+# Python キャッシュ
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 取得 API の raw データ・検証生成物
+work/rice_price_api/data/raw/
+work/rice_price_api/data/tmp/
+
+# 生成済み圧縮コピー・サイズ確認ファイル
+outputs/rice-dashboard/data/*.gz
+outputs/rice-dashboard/data/sizes.json
+
+# OS・エディタ
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

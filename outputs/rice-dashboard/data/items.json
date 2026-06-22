@@ -1,0 +1,18 @@
+[
+  {
+    "item_code": "1001",
+    "item_name": null,
+    "validation_status": "not_fetched",
+    "is_primary_target": true,
+    "include_in_dashboard": false,
+    "note": "API取得前です。"
+  },
+  {
+    "item_code": "1002",
+    "item_name": null,
+    "validation_status": "not_fetched",
+    "is_primary_target": false,
+    "include_in_dashboard": false,
+    "note": "API取得前です。"
+  }
+]

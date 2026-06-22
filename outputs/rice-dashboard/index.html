@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>米価格ダッシュボード</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">e-Stat 小売物価統計調査</p>
+        <h1>米価格ダッシュボード</h1>
+      </div>
+      <div class="source">
+        <span id="updatedAt">更新日を確認中</span>
+        <a id="sourceLink" href="https://www.e-stat.go.jp/dbview?sid=0003420453" target="_blank" rel="noreferrer">出典</a>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="filters" aria-label="表示条件">
+        <label>
+          品目
+          <select id="itemSelect"></select>
+        </label>
+        <label>
+          年
+          <select id="yearSelect"></select>
+        </label>
+        <label>
+          都道府県
+          <select id="prefectureSelect"></select>
+        </label>
+        <div class="notice">
+          都道府県の代表値は県庁所在地の小売価格です。人口15万人以上の追加都市はデータに残し、都道府県比較では除外します。
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <section class="metrics" aria-label="データ概要">
+          <div>
+            <span>対象年</span>
+            <strong id="yearRange">-</strong>
+          </div>
+          <div>
+            <span>表示レコード</span>
+            <strong id="recordCount">0</strong>
+          </div>
+          <div>
+            <span>選択品目</span>
+            <strong id="activeItem">-</strong>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panelHeader">
+            <div>
+              <h2>都道府県比較</h2>
+              <p id="barDescription">選択年の県庁所在地価格を比較します。</p>
+            </div>
+          </div>
+          <div id="barChart" class="chart" role="img" aria-label="都道府県別価格グラフ"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panelHeader">
+            <div>
+              <h2>時系列</h2>
+              <p id="lineDescription">選択都道府県の年平均価格推移です。</p>
+            </div>
+          </div>
+          <div id="lineChart" class="chart line" role="img" aria-label="年平均価格の時系列グラフ"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panelHeader">
+            <div>
+              <h2>データ表</h2>
+              <p>現在の条件に一致する県庁所在地データです。</p>
+            </div>
+          </div>
+          <div class="tableWrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>年</th>
+                  <th>品目</th>
+                  <th>都道府県</th>
+                  <th>代表地点</th>
+                  <th>価格</th>
+                </tr>
+              </thead>
+              <tbody id="priceTable"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <span id="dataStatus">データを読み込み中</span>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

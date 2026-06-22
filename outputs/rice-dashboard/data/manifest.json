@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "retrieved_at": null,
+  "generated_at": "2026-06-22T00:00:00Z",
+  "stats_data_id": "0003420453",
+  "source_table_name": "小売物価統計調査",
+  "source_url": "https://www.e-stat.go.jp/dbview?sid=0003420453",
+  "target_items": ["1001", "1002"],
+  "year_range": null,
+  "record_count": 0,
+  "files": {
+    "manifest": "/data/manifest.json",
+    "items": "/data/items.json",
+    "prefectures": "/data/prefectures.json",
+    "prices_annual": "/data/prices.annual.json"
+  },
+  "notes": [
+    "都道府県代表値は県庁所在地の小売価格です。",
+    "E_STAT_APP_IDを設定して取得スクリプトを実行すると、このファイルは実データで上書きされます。"
+  ]
+}
