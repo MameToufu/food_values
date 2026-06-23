@@ -36,6 +36,9 @@ work/rice_price_api/data/tmp/
 
 # レビュー・設計確認用のローカル資料
 docs/
+.playwright-cli/
+output/playwright/
+.playwright-mcp/
 
 # 生成済み圧縮コピー・サイズ確認ファイル
 outputs/rice-dashboard/data/*.gz

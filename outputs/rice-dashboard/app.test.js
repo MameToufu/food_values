@@ -126,17 +126,52 @@ test("recentRowsThroughYear limits trend rows to the latest five years through s
   assert.deepEqual(calculations.recentRowsThroughYear(rows, 2024).map((row) => row.year), [2020, 2021, 2022, 2023, 2024]);
 });
 
-test("formatShortYear returns two digit year labels", () => {
+test("formatShortYear returns abbreviated year labels with apostrophe prefix", () => {
   const calculations = loadCalculations();
 
-  assert.equal(calculations.formatShortYear(2021), "21");
-  assert.equal(calculations.formatShortYear(2002), "02");
+  assert.equal(calculations.formatShortYear(2021), "'21");
+  assert.equal(calculations.formatShortYear(2002), "'02");
+});
+
+test("prefectureLegendLabel uses the selected prefecture name", () => {
+  const calculations = loadCalculations();
+
+  assert.equal(calculations.prefectureLegendLabel({ prefecture_name: "東京都" }), "東京都");
+  assert.equal(calculations.prefectureLegendLabel(null), "選択都道府県");
 });
 
 test("chartTicks returns evenly spaced axis ticks", () => {
   const calculations = loadCalculations();
 
   assert.deepEqual(JSON.parse(JSON.stringify(calculations.chartTicks(1826, 5260, 5))), [1500, 2500, 3500, 4500, 5500]);
+});
+
+test("chartValueTicks contains every displayed line chart value with readable padding", () => {
+  const calculations = loadCalculations();
+  const values = [2344, 2288, 2323, 2951, 4928, 1850, 2120];
+
+  const ticks = calculations.chartValueTicks(values, 5);
+
+  assert.equal(ticks.length, 5);
+  assert.equal(ticks[0] <= Math.min(...values), true);
+  assert.equal(ticks[ticks.length - 1] >= Math.max(...values), true);
+  assert.equal(ticks[0] < Math.min(...values), true);
+  assert.equal(ticks[ticks.length - 1] > Math.max(...values), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(ticks)), [...ticks].sort((a, b) => a - b));
+});
+
+test("chartValueTicks handles widely separated and identical values", () => {
+  const calculations = loadCalculations();
+
+  const wideTicks = calculations.chartValueTicks([1200, 9800], 5);
+  assert.equal(wideTicks[0] <= 1200, true);
+  assert.equal(wideTicks[wideTicks.length - 1] >= 9800, true);
+
+  const flatTicks = calculations.chartValueTicks([3000, 3000, 3000], 5);
+  assert.equal(flatTicks.length, 5);
+  assert.equal(flatTicks[0] < 3000, true);
+  assert.equal(flatTicks[flatTicks.length - 1] > 3000, true);
+  assert.equal(new Set(flatTicks).size, flatTicks.length);
 });
 
 test("trendRowsForPrefecture returns latest selected-prefecture rows with yoy values", () => {
@@ -197,6 +232,69 @@ test("trendRowsForPrefecture returns latest selected-prefecture rows with yoy va
       previous_price_yen: 2100,
     },
   ]);
+});
+
+test("tableRowsForPrefecture returns all selected-prefecture rows newest first", () => {
+  const calculations = loadCalculations();
+  const rows = [
+    { item_code: "rice", year: 2020, prefecture_code: "13", price_yen: 2100, is_prefectural_capital: true },
+    { item_code: "rice", year: 2021, prefecture_code: "13", price_yen: 2205, is_prefectural_capital: true },
+    { item_code: "rice", year: 2022, prefecture_code: "13", price_yen: 2000, is_prefectural_capital: true },
+    { item_code: "rice", year: 2023, prefecture_code: "13", price_yen: 2300, is_prefectural_capital: true },
+    { item_code: "rice", year: 2024, prefecture_code: "13", price_yen: 2500, is_prefectural_capital: true },
+    { item_code: "rice", year: 2025, prefecture_code: "13", price_yen: 3000, is_prefectural_capital: true },
+    { item_code: "rice", year: 2026, prefecture_code: "13", price_yen: 3300, is_prefectural_capital: true },
+    { item_code: "rice", year: 2025, prefecture_code: "40", price_yen: 2800, is_prefectural_capital: true },
+    { item_code: "rice", year: 2025, prefecture_code: "13", price_yen: 4000, is_prefectural_capital: false },
+    { item_code: "other", year: 2025, prefecture_code: "13", price_yen: 5000, is_prefectural_capital: true },
+  ];
+
+  const tableRows = calculations.tableRowsForPrefecture(rows, "rice", "13", 2025);
+
+  assert.deepEqual(tableRows.map((row) => row.year), [2026, 2025, 2024, 2023, 2022, 2021, 2020]);
+  assert.equal(tableRows[1].yoy_diff, 500);
+  assert.equal(tableRows[1].yoy_percent, 20);
+});
+
+test("tableInitialTopIndex places selected year at the bottom of the initial visible window", () => {
+  const calculations = loadCalculations();
+  const rows = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2005, 2004, 2003, 2002].map((year) => ({ year }));
+
+  assert.equal(calculations.tableInitialTopIndex(rows, 2025), 0);
+  assert.equal(calculations.tableInitialTopIndex(rows, 2003), 17);
+  assert.equal(calculations.tableInitialTopIndex(rows, 2002), 18);
+  assert.equal(rows[calculations.tableInitialTopIndex(rows, 2002)].year, 2007);
+});
+
+test("tableBodyScrollTop offsets the target row within the table body", () => {
+  const calculations = loadCalculations();
+
+  assert.equal(calculations.tableBodyScrollTop(720, 120), 600);
+  assert.equal(calculations.tableBodyScrollTop(120, 120), 0);
+});
+
+test("deltaClassNameForValue returns the shared delta class names", () => {
+  const calculations = loadCalculations();
+
+  assert.equal(calculations.deltaClassNameForValue(100), "deltaPlus");
+  assert.equal(calculations.deltaClassNameForValue(-100), "deltaMinus");
+  assert.equal(calculations.deltaClassNameForValue(0), "");
+  assert.equal(calculations.deltaClassNameForValue(null), "");
+});
+
+test("tableRowsForPrefecture keeps yoy values based on the previous year", () => {
+  const calculations = loadCalculations();
+  const rows = [
+    { item_code: "rice", year: 2023, prefecture_code: "13", price_yen: 2000, is_prefectural_capital: true },
+    { item_code: "rice", year: 2024, prefecture_code: "13", price_yen: 2500, is_prefectural_capital: true },
+    { item_code: "rice", year: 2025, prefecture_code: "13", price_yen: 3000, is_prefectural_capital: true },
+  ];
+
+  const tableRows = calculations.tableRowsForPrefecture(rows, "rice", "13", 2024);
+
+  assert.deepEqual(tableRows.map((row) => row.year), [2025, 2024, 2023]);
+  assert.equal(tableRows[0].yoy_diff, 500);
+  assert.equal(tableRows[0].yoy_percent, 20);
 });
 
 test("loadDashboardData prefers embedded data before using fetch", async () => {

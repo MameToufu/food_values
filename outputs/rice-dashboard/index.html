@@ -100,7 +100,7 @@
             </div>
           </div>
           <div class="legend" aria-hidden="true">
-            <span><i class="legendLine selected"></i>選択都道府県</span>
+            <span><i class="legendLine selected"></i><span id="selectedLegendLabel">選択都道府県</span></span>
             <span><i class="legendLine average"></i>全国平均</span>
           </div>
           <div id="lineChart" class="chart line" role="img" aria-label="選択都道府県と全国平均の時系列グラフ"></div>
@@ -115,8 +115,16 @@
           </div>
         </div>
         <div class="tableWrap">
-          <table>
-            <thead>
+          <div class="tableHeaderWrap" aria-hidden="true">
+            <table class="dataTable">
+              <colgroup>
+                <col class="yearCol" />
+                <col class="itemCol" />
+                <col class="prefectureCol" />
+                <col class="areaCol" />
+                <col class="priceCol" />
+                <col class="deltaCol" />
+              </colgroup>
               <tr>
                 <th>年</th>
                 <th>品目</th>
@@ -125,9 +133,21 @@
                 <th>価格</th>
                 <th>前年比</th>
               </tr>
-            </thead>
-            <tbody id="priceTable"></tbody>
-          </table>
+            </table>
+          </div>
+          <div class="tableBodyWrap">
+            <table class="dataTable" aria-label="県庁所在地データ">
+              <colgroup>
+                <col class="yearCol" />
+                <col class="itemCol" />
+                <col class="prefectureCol" />
+                <col class="areaCol" />
+                <col class="priceCol" />
+                <col class="deltaCol" />
+              </colgroup>
+              <tbody id="priceTable"></tbody>
+            </table>
+          </div>
         </div>
       </section>
     </main>

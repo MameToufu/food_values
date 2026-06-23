@@ -254,7 +254,7 @@ select {
 }
 
 .metricValue.emphasis {
-  color: var(--positive);
+  color: var(--ink);
   font-size: 40px;
 }
 
@@ -502,16 +502,54 @@ select {
 }
 
 .tableWrap {
+  --table-visible-rows: 6;
+  --table-row-height: 36px;
   overflow-x: auto;
   padding: 14px 18px 18px;
 }
 
-table {
+.tableHeaderWrap,
+.tableBodyWrap {
+  min-width: 760px;
+}
+
+.tableBodyWrap {
+  max-height: calc(var(--table-row-height) * var(--table-visible-rows));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.dataTable {
+  table-layout: fixed;
   width: 100%;
   min-width: 760px;
   border-collapse: collapse;
   color: var(--ink);
   font-size: 13px;
+}
+
+.yearCol {
+  width: 11%;
+}
+
+.itemCol {
+  width: 29%;
+}
+
+.prefectureCol {
+  width: 15%;
+}
+
+.areaCol {
+  width: 17%;
+}
+
+.priceCol {
+  width: 14%;
+}
+
+.deltaCol {
+  width: 14%;
 }
 
 th,
@@ -543,11 +581,13 @@ tbody tr:hover td {
   background: var(--surface-table);
 }
 
-.deltaPlus {
+.deltaPlus,
+.metricValue.deltaPlus {
   color: var(--positive);
 }
 
-.deltaMinus {
+.deltaMinus,
+.metricValue.deltaMinus {
   color: var(--negative);
 }
 

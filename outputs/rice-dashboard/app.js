@@ -30,9 +30,11 @@ const els = {
   barDescription: document.querySelector("#barDescription"),
   lineTitle: document.querySelector("#lineTitle"),
   lineDescription: document.querySelector("#lineDescription"),
+  selectedLegendLabel: document.querySelector("#selectedLegendLabel"),
   tableDescription: document.querySelector("#tableDescription"),
   barChart: document.querySelector("#barChart"),
   lineChart: document.querySelector("#lineChart"),
+  tableBodyWrap: document.querySelector(".tableBodyWrap"),
   priceTable: document.querySelector("#priceTable"),
   dataStatus: document.querySelector("#dataStatus"),
 };
@@ -228,6 +230,41 @@ function trendRowsForPrefecture(rows, itemCode, prefectureCode, selectedYear, co
     });
 }
 
+function tableRowsForPrefecture(rows, itemCode, prefectureCode) {
+  const tableRows = rows
+    .filter(
+      (row) =>
+        row.item_code === itemCode &&
+        row.prefecture_code === prefectureCode &&
+        row.is_prefectural_capital === true &&
+        isValidPrice(row.price_yen)
+    )
+    .map((row) => ({ ...row, year: Number(row.year), price_yen: priceValue(row) }))
+    .sort((a, b) => a.year - b.year);
+  const rowsByYear = new Map(tableRows.map((row) => [row.year, row]));
+
+  return tableRows.reverse().map((row) => {
+    const previous = rowsByYear.get(row.year - 1) || null;
+    const yoy = yoyChange(row, previous);
+    return {
+      ...row,
+      yoy_diff: yoy.diff,
+      yoy_percent: yoy.percent,
+      previous_price_yen: previous?.price_yen ?? null,
+    };
+  });
+}
+
+function tableInitialTopIndex(rows, selectedYear, visibleRows = 6) {
+  const selectedIndex = rows.findIndex((row) => Number(row.year) === Number(selectedYear));
+  if (selectedIndex < 0) return 0;
+  return Math.max(0, selectedIndex - Math.max(0, visibleRows - 1));
+}
+
+function tableBodyScrollTop(rowOffsetTop, bodyOffsetTop) {
+  return Math.max(0, Math.round(Number(rowOffsetTop) - Number(bodyOffsetTop)));
+}
+
 function preferredInitialSelection({ items, years, prefectures }) {
   const sortedYears = [...years].sort((a, b) => Number(b) - Number(a));
   return {
@@ -267,7 +304,11 @@ function formatSignedPercent(value) {
 }
 
 function formatShortYear(year) {
-  return String(Number(year) % 100).padStart(2, "0");
+  return `'${String(Number(year) % 100).padStart(2, "0")}`;
+}
+
+function prefectureLegendLabel(prefecture) {
+  return prefecture?.prefecture_name || "選択都道府県";
 }
 
 function chartTicks(minValue, maxValue, count = 5) {
@@ -286,14 +327,53 @@ function chartTicks(minValue, maxValue, count = 5) {
   return Array.from({ length: tickCount }, (_, index) => Math.round(minTick + step * index));
 }
 
+function niceStep(rawStep) {
+  const safeStep = Math.max(1, Number(rawStep));
+  const magnitude = 10 ** Math.floor(Math.log10(safeStep));
+  const normalized = safeStep / magnitude;
+  return (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
+}
+
+function chartValueTicks(values, count = 5) {
+  const tickCount = Math.max(2, count);
+  const numbers = values.map(Number).filter(Number.isFinite);
+  if (!numbers.length) return chartTicks(0, 1, tickCount);
+
+  const minValue = Math.min(...numbers);
+  const maxValue = Math.max(...numbers);
+  const valueRange = Math.max(1, maxValue - minValue);
+  const padding = Math.max(100, valueRange * 0.1);
+  const paddedMin = minValue - padding;
+  const paddedMax = maxValue + padding;
+  const step = niceStep((paddedMax - paddedMin) / (tickCount - 1));
+  let minTick = Math.floor(paddedMin / step) * step;
+  let maxTick = minTick + step * (tickCount - 1);
+
+  while (maxTick < paddedMax) {
+    minTick += step;
+    maxTick = minTick + step * (tickCount - 1);
+  }
+  while (minTick > paddedMin) {
+    minTick -= step;
+    maxTick = minTick + step * (tickCount - 1);
+  }
+
+  return Array.from({ length: tickCount }, (_, index) => Math.round(minTick + step * index));
+}
+
 function setText(element, value) {
   element.textContent = value;
 }
 
 function setDeltaClass(element, value) {
   element.classList.remove("deltaPlus", "deltaMinus");
-  if (!isValidPrice(value) || Number(value) === 0) return;
-  element.classList.add(Number(value) > 0 ? "deltaPlus" : "deltaMinus");
+  const className = deltaClassNameForValue(value);
+  if (className) element.classList.add(className);
+}
+
+function deltaClassNameForValue(value) {
+  if (!isValidPrice(value) || Number(value) === 0) return "";
+  return Number(value) > 0 ? "deltaPlus" : "deltaMinus";
 }
 
 function setOptions(select, values, labelFn, valueFn) {
@@ -329,7 +409,7 @@ function renderSummary() {
   const yoy = yoyChange(current);
   const { highest, lowest } = highestLowestRows(rows);
   const itemName = displayItemName(selectedItem()?.item_name) || "選択品目";
-  const prefectureName = selectedPrefecture()?.prefecture_name || "選択都道府県";
+  const prefectureName = prefectureLegendLabel(selectedPrefecture());
   const selectedPrice = current ? priceValue(current) : null;
   const averageDelta = current && isValidPrice(average) ? selectedPrice - average : null;
   const averageDeltaPercent = isValidPrice(averageDelta) && average ? (averageDelta / average) * 100 : null;
@@ -358,6 +438,8 @@ function renderSummary() {
   setText(els.barDescription, `${itemName}の県庁所在地価格を高い順に比較します。`);
   setText(els.lineTitle, `${prefectureName}の価格推移`);
   setText(els.lineDescription, `${prefectureName}と全国平均の年平均価格推移です。`);
+  setText(els.selectedLegendLabel, prefectureName);
+  els.lineChart.setAttribute("aria-label", `${prefectureName}と全国平均の時系列グラフ`);
   setText(els.tableDescription, `${prefectureName}の${itemName}を新しい年から表示します。`);
   setText(
     els.updatedAt,
@@ -470,9 +552,7 @@ function renderLineChart() {
   const prices = combinedRows.map((row) => row.price_yen);
   const minYear = Math.min(...years);
   const maxYear = Math.max(...years);
-  const rawMin = Math.min(...prices);
-  const rawMax = Math.max(...prices);
-  const ticks = chartTicks(rawMin, rawMax, 5);
+  const ticks = chartValueTicks(prices, 5);
   const minPrice = ticks[0];
   const maxPrice = ticks[ticks.length - 1];
   const xFor = (year) => pad.left + ((year - minYear) / Math.max(1, maxYear - minYear)) * (width - pad.left - pad.right);
@@ -523,8 +603,8 @@ function appendCell(rowElement, value, className = "") {
   rowElement.append(cell);
 }
 
-function renderTable() {
-  const rows = trendRowsForPrefecture(state.prices, state.itemCode, state.prefectureCode, state.year, 5);
+function renderTable({ scrollToSelection = false } = {}) {
+  const rows = tableRowsForPrefecture(state.prices, state.itemCode, state.prefectureCode);
   const itemName = displayItemName(selectedItem()?.item_name) || "-";
   const prefectureName = selectedPrefecture()?.prefecture_name || "-";
   els.priceTable.replaceChildren();
@@ -551,13 +631,18 @@ function renderTable() {
     );
     els.priceTable.append(tr);
   });
+  const topIndex = tableInitialTopIndex(rows, state.year);
+  const topRow = els.priceTable.children[topIndex];
+  if (scrollToSelection) {
+    els.tableBodyWrap.scrollTop = topRow ? tableBodyScrollTop(topRow.offsetTop, els.priceTable.offsetTop) : 0;
+  }
 }
 
-function render() {
+function render(options = {}) {
   renderSummary();
   renderBarChart();
   renderLineChart();
-  renderTable();
+  renderTable(options);
 }
 
 function initializeFilters() {
@@ -578,15 +663,15 @@ function initializeFilters() {
 
   els.itemSelect.addEventListener("change", () => {
     state.itemCode = els.itemSelect.value;
-    render();
+    render({ scrollToSelection: true });
   });
   els.yearSelect.addEventListener("change", () => {
     state.year = Number(els.yearSelect.value);
-    render();
+    render({ scrollToSelection: true });
   });
   els.prefectureSelect.addEventListener("change", () => {
     state.prefectureCode = els.prefectureSelect.value;
-    render();
+    render({ scrollToSelection: true });
   });
 }
 
@@ -626,11 +711,17 @@ window.dashboardCalculations = {
   formatPercent,
   formatSignedPercent,
   formatShortYear,
+  prefectureLegendLabel,
   chartTicks,
+  chartValueTicks,
   loadDashboardData,
   preferredInitialSelection,
   recentRowsThroughYear,
   trendRowsForPrefecture,
+  tableRowsForPrefecture,
+  tableInitialTopIndex,
+  tableBodyScrollTop,
+  deltaClassNameForValue,
 };
 
 if (!window.__dashboardTestMode) {
