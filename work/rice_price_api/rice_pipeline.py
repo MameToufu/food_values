@@ -124,6 +124,7 @@ class PipelineConfig(TypedDict):
     public_dir: str
     source_url: str
     api_limit: int
+    min_year: int
     default_prefecture_code: str | None
 
 
@@ -186,6 +187,7 @@ def load_pipeline_config(path: Path = DEFAULT_PIPELINE_CONFIG_PATH) -> PipelineC
         "public_dir": require_str(config.get("public_dir"), "public_dir"),
         "source_url": require_str(config.get("source_url"), "source_url"),
         "api_limit": require_int(config.get("api_limit"), "api_limit"),
+        "min_year": require_int(config.get("min_year"), "min_year"),
         "default_prefecture_code": require_optional_str(
             config.get("default_prefecture_code"), "default_prefecture_code"
         ),
@@ -560,7 +562,10 @@ def build_public_payload(
     retrieved_at: str,
     source_url: str = SOURCE_URL,
     default_prefecture_code: str | None = None,
+    min_year: int | None = None,
 ) -> PublicPayload:
+    if min_year is not None:
+        rows = [row for row in rows if row["year"] >= min_year]
     years = sorted({row["year"] for row in rows})
     items: list[PublicItem] = [
         {

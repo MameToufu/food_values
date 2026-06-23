@@ -111,6 +111,7 @@ class RicePipelineTests(unittest.TestCase):
         self.assertEqual(config["public_dir"], "outputs/rice-dashboard/data")
         self.assertEqual(config["api_limit"], 100000)
         self.assertEqual(config["default_prefecture_code"], "13")
+        self.assertEqual(config["min_year"], 2002)
 
     def test_master_data_is_valid_and_externalized(self):
         prefectures, representative_area_history = load_master_data()
@@ -292,6 +293,39 @@ class RicePipelineTests(unittest.TestCase):
 
         encoded = json.dumps(payload["prices_annual"], ensure_ascii=False)
         self.assertIn("東京都区部", encoded)
+
+    def test_build_public_payload_excludes_years_before_min_year(self):
+        item_validation = find_item_candidates(META_FIXTURE, ["1001"])
+        rows: list[AnnualPriceRow] = [
+            {
+                "source_stats_data_id": "0003420453",
+                "source_table_name": "小売物価統計調査",
+                "item_code": "1001",
+                "item_name": "うるち米",
+                "year": year,
+                "area_code": "13100",
+                "area_name": "東京都区部",
+                "prefecture_code": "13",
+                "prefecture_name": "東京都",
+                "period_type": "annual_average",
+                "price_yen": price,
+                "unit": "円",
+                "is_prefectural_capital": True,
+            }
+            for year, price in [(2000, 5827), (2001, 5584), (2002, 2737)]
+        ]
+
+        payload = build_public_payload(
+            meta=META_FIXTURE,
+            item_validation=item_validation,
+            rows=rows,
+            retrieved_at="2026-06-22T12:00:00Z",
+            min_year=2002,
+        )
+
+        self.assertEqual([row["year"] for row in payload["prices_annual"]], [2002])
+        self.assertEqual(payload["manifest"]["year_range"], {"start": 2002, "end": 2002})
+        self.assertEqual(payload["manifest"]["record_count"], 1)
 
     def test_build_public_payload_exposes_representative_area_history(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001"])

@@ -72,7 +72,7 @@ def next_key(stats_payload: JsonObject) -> str | None:
 
 
 def fetch_all_stats_pages(
-    app_id: str, stats_data_id: str, filter_param: str, item_code: str, limit: int
+    app_id: str, stats_data_id: str, filter_param: str, item_code: str, limit: int, min_year: int | None = None
 ) -> list[JsonObject]:
     pages: list[JsonObject] = []
     start_position = None
@@ -86,6 +86,8 @@ def fetch_all_stats_pages(
             "explanationGetFlg": "N",
             "limit": str(limit),
         }
+        if min_year is not None:
+            params["cdTimeFrom"] = f"{min_year}000000"
         if start_position:
             params["startPosition"] = start_position
         payload = request_json("getStatsData", params)
@@ -113,6 +115,7 @@ def run(args: argparse.Namespace) -> int:
     public_dir = Path(args.public_dir or config["public_dir"])
     source_url = args.source_url or config["source_url"]
     api_limit = args.limit if args.limit is not None else config["api_limit"]
+    min_year = args.min_year if args.min_year is not None else config["min_year"]
     default_prefecture_code = args.default_prefecture_code or config["default_prefecture_code"]
 
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -152,6 +155,7 @@ def run(args: argparse.Namespace) -> int:
             filter_param=filter_param,
             item_code=item_code,
             limit=api_limit,
+            min_year=min_year,
         )
         for index, page in enumerate(pages, start=1):
             write_json(raw_dir / f"stats_{stats_data_id}_{item_code}_page{index:03d}.json", page)
@@ -165,6 +169,7 @@ def run(args: argparse.Namespace) -> int:
         retrieved_at=retrieved_at,
         source_url=source_url,
         default_prefecture_code=default_prefecture_code,
+        min_year=min_year,
     )
     errors = validate_public_payload(payload)
     write_json(raw_dir / "validation_errors.json", errors)
@@ -194,6 +199,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--public-dir", default=None)
     parser.add_argument("--source-url", default=None)
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--min-year", type=int, default=None)
     parser.add_argument("--default-prefecture-code", default=None)
     return parser.parse_args()
 

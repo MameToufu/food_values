@@ -7,5 +7,6 @@
   "public_dir": "outputs/rice-dashboard/data",
   "source_url": "https://www.e-stat.go.jp/dbview?sid=0003420453",
   "api_limit": 100000,
+  "min_year": 2002,
   "default_prefecture_code": "13"
 }
