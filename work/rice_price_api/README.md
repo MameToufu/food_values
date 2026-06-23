@@ -51,3 +51,9 @@ python3 scripts/install_hooks.py
 ```
 
 取得スクリプトは raw データディレクトリ配下に `validation_errors.json` も出力します。
+
+## 公開運用
+
+データ更新は `feature/<内容>` ブランチで実行し、生成された `outputs/rice-dashboard/data` 配下の公開データを含めてコミットします。`python3 scripts/check_quality.py` が成功した状態で Pull Request を作成し、CI 成功後に `main` へマージします。
+
+Cloudflare Pages は `main` を本番デプロイ元として扱うため、`main` へマージされた公開データが本番サイトへ反映されます。

@@ -34,6 +34,7 @@ def checks(*, fix: bool) -> tuple[Check, ...]:
                 "-v",
             ),
         ),
+        ("Dashboard JS tests", ("node", "--test", "outputs/rice-dashboard/app.test.js")),
     )
 
 
