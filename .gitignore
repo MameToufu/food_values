@@ -36,6 +36,9 @@ work/rice_price_api/data/tmp/
 
 # レビュー・設計確認用のローカル資料
 docs/
+!docs/
+docs/*
+!docs/production-readiness-spec.md
 .playwright-cli/
 output/playwright/
 .playwright-mcp/
