@@ -11,11 +11,11 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from rice_pipeline import (
-    SOURCE_URL,
-    STATS_DATA_ID,
+    DEFAULT_PIPELINE_CONFIG_PATH,
     JsonObject,
     build_public_payload,
     find_item_candidates,
+    load_pipeline_config,
     normalize_stat_values,
     now_utc_iso,
     validate_public_payload,
@@ -103,9 +103,18 @@ def run(args: argparse.Namespace) -> int:
         print(str(exc), file=sys.stderr)
         return 2
     app_id = settings.e_stat_app_id
+    config = load_pipeline_config(Path(args.config))
 
-    raw_dir = Path(args.raw_dir)
-    public_dir = Path(args.public_dir)
+    stats_data_id = args.stats_data_id or config["stats_data_id"]
+    target_item_codes = args.items or config["target_item_codes"]
+    primary_item_codes = args.primary_items or config["primary_item_codes"]
+    dashboard_keywords = args.dashboard_keywords or config["dashboard_item_name_keywords"]
+    raw_dir = Path(args.raw_dir or config["raw_dir"])
+    public_dir = Path(args.public_dir or config["public_dir"])
+    source_url = args.source_url or config["source_url"]
+    api_limit = args.limit if args.limit is not None else config["api_limit"]
+    default_prefecture_code = args.default_prefecture_code or config["default_prefecture_code"]
+
     raw_dir.mkdir(parents=True, exist_ok=True)
     public_dir.mkdir(parents=True, exist_ok=True)
     retrieved_at = now_utc_iso()
@@ -115,14 +124,19 @@ def run(args: argparse.Namespace) -> int:
         {
             "appId": app_id,
             "lang": "J",
-            "statsDataId": args.stats_data_id,
+            "statsDataId": stats_data_id,
             "explanationGetFlg": "N",
         },
     )
     assert_api_success(meta, "GET_META_INFO")
-    write_json(raw_dir / f"meta_{args.stats_data_id}.json", meta)
+    write_json(raw_dir / f"meta_{stats_data_id}.json", meta)
 
-    item_validation = find_item_candidates(meta, args.items)
+    item_validation = find_item_candidates(
+        meta,
+        target_item_codes,
+        primary_item_codes=primary_item_codes,
+        dashboard_item_name_keywords=dashboard_keywords,
+    )
     write_json(raw_dir / "item_validation.json", item_validation)
 
     all_pages: list[JsonObject] = []
@@ -134,13 +148,13 @@ def run(args: argparse.Namespace) -> int:
             raise RuntimeError(f"Found item has no filter parameter: {item_code}")
         pages = fetch_all_stats_pages(
             app_id=app_id,
-            stats_data_id=args.stats_data_id,
+            stats_data_id=stats_data_id,
             filter_param=filter_param,
             item_code=item_code,
-            limit=args.limit,
+            limit=api_limit,
         )
         for index, page in enumerate(pages, start=1):
-            write_json(raw_dir / f"stats_{args.stats_data_id}_{item_code}_page{index:03d}.json", page)
+            write_json(raw_dir / f"stats_{stats_data_id}_{item_code}_page{index:03d}.json", page)
         all_pages.extend(pages)
 
     rows = normalize_stat_values(meta, all_pages)
@@ -149,7 +163,8 @@ def run(args: argparse.Namespace) -> int:
         item_validation=item_validation,
         rows=rows,
         retrieved_at=retrieved_at,
-        source_url=args.source_url,
+        source_url=source_url,
+        default_prefecture_code=default_prefecture_code,
     )
     errors = validate_public_payload(payload)
     write_json(raw_dir / "validation_errors.json", errors)
@@ -170,12 +185,16 @@ def run(args: argparse.Namespace) -> int:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Fetch and normalize e-Stat rice retail price data.")
-    parser.add_argument("--stats-data-id", default=STATS_DATA_ID)
-    parser.add_argument("--items", nargs="+", default=["01001", "01002"])
-    parser.add_argument("--raw-dir", default="work/rice_price_api/data/raw")
-    parser.add_argument("--public-dir", default="outputs/rice-dashboard/data")
-    parser.add_argument("--source-url", default=SOURCE_URL)
-    parser.add_argument("--limit", type=int, default=100000)
+    parser.add_argument("--config", default=str(DEFAULT_PIPELINE_CONFIG_PATH))
+    parser.add_argument("--stats-data-id", default=None)
+    parser.add_argument("--items", nargs="+", default=None)
+    parser.add_argument("--primary-items", nargs="+", default=None)
+    parser.add_argument("--dashboard-keywords", nargs="+", default=None)
+    parser.add_argument("--raw-dir", default=None)
+    parser.add_argument("--public-dir", default=None)
+    parser.add_argument("--source-url", default=None)
+    parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--default-prefecture-code", default=None)
     return parser.parse_args()
 
 

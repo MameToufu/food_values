@@ -4,7 +4,7 @@ import gzip
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, cast
 
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 type JsonObject = dict[str, JsonValue]
@@ -99,6 +99,7 @@ class PublicManifest(TypedDict):
     stats_data_id: str
     source_table_name: str
     source_url: str
+    default_prefecture_code: str | None
     target_items: list[str]
     year_range: YearRange | None
     record_count: int
@@ -114,350 +115,124 @@ class PublicPayload(TypedDict):
     prices_annual: list[AnnualPriceRow]
 
 
-STATS_DATA_ID = "0003420453"
-SOURCE_URL = "https://www.e-stat.go.jp/dbview?sid=0003420453"
-
-PREFECTURES: list[Prefecture] = [
-    {
-        "prefecture_code": "01",
-        "prefecture_name": "北海道",
-        "capital_city": "札幌市",
-        "representative_area_code": "01100",
-    },
-    {
-        "prefecture_code": "02",
-        "prefecture_name": "青森県",
-        "capital_city": "青森市",
-        "representative_area_code": "02201",
-    },
-    {
-        "prefecture_code": "03",
-        "prefecture_name": "岩手県",
-        "capital_city": "盛岡市",
-        "representative_area_code": "03201",
-    },
-    {
-        "prefecture_code": "04",
-        "prefecture_name": "宮城県",
-        "capital_city": "仙台市",
-        "representative_area_code": "04100",
-    },
-    {
-        "prefecture_code": "05",
-        "prefecture_name": "秋田県",
-        "capital_city": "秋田市",
-        "representative_area_code": "05201",
-    },
-    {
-        "prefecture_code": "06",
-        "prefecture_name": "山形県",
-        "capital_city": "山形市",
-        "representative_area_code": "06201",
-    },
-    {
-        "prefecture_code": "07",
-        "prefecture_name": "福島県",
-        "capital_city": "福島市",
-        "representative_area_code": "07201",
-    },
-    {
-        "prefecture_code": "08",
-        "prefecture_name": "茨城県",
-        "capital_city": "水戸市",
-        "representative_area_code": "08201",
-    },
-    {
-        "prefecture_code": "09",
-        "prefecture_name": "栃木県",
-        "capital_city": "宇都宮市",
-        "representative_area_code": "09201",
-    },
-    {
-        "prefecture_code": "10",
-        "prefecture_name": "群馬県",
-        "capital_city": "前橋市",
-        "representative_area_code": "10201",
-    },
-    {
-        "prefecture_code": "11",
-        "prefecture_name": "埼玉県",
-        "capital_city": "さいたま市",
-        "representative_area_code": "11100",
-    },
-    {
-        "prefecture_code": "12",
-        "prefecture_name": "千葉県",
-        "capital_city": "千葉市",
-        "representative_area_code": "12100",
-    },
-    {
-        "prefecture_code": "13",
-        "prefecture_name": "東京都",
-        "capital_city": "東京都区部",
-        "representative_area_code": "13100",
-    },
-    {
-        "prefecture_code": "14",
-        "prefecture_name": "神奈川県",
-        "capital_city": "横浜市",
-        "representative_area_code": "14100",
-    },
-    {
-        "prefecture_code": "15",
-        "prefecture_name": "新潟県",
-        "capital_city": "新潟市",
-        "representative_area_code": "15100",
-    },
-    {
-        "prefecture_code": "16",
-        "prefecture_name": "富山県",
-        "capital_city": "富山市",
-        "representative_area_code": "16201",
-    },
-    {
-        "prefecture_code": "17",
-        "prefecture_name": "石川県",
-        "capital_city": "金沢市",
-        "representative_area_code": "17201",
-    },
-    {
-        "prefecture_code": "18",
-        "prefecture_name": "福井県",
-        "capital_city": "福井市",
-        "representative_area_code": "18201",
-    },
-    {
-        "prefecture_code": "19",
-        "prefecture_name": "山梨県",
-        "capital_city": "甲府市",
-        "representative_area_code": "19201",
-    },
-    {
-        "prefecture_code": "20",
-        "prefecture_name": "長野県",
-        "capital_city": "長野市",
-        "representative_area_code": "20201",
-    },
-    {
-        "prefecture_code": "21",
-        "prefecture_name": "岐阜県",
-        "capital_city": "岐阜市",
-        "representative_area_code": "21201",
-    },
-    {
-        "prefecture_code": "22",
-        "prefecture_name": "静岡県",
-        "capital_city": "静岡市",
-        "representative_area_code": "22100",
-    },
-    {
-        "prefecture_code": "23",
-        "prefecture_name": "愛知県",
-        "capital_city": "名古屋市",
-        "representative_area_code": "23100",
-    },
-    {"prefecture_code": "24", "prefecture_name": "三重県", "capital_city": "津市", "representative_area_code": "24201"},
-    {
-        "prefecture_code": "25",
-        "prefecture_name": "滋賀県",
-        "capital_city": "大津市",
-        "representative_area_code": "25201",
-    },
-    {
-        "prefecture_code": "26",
-        "prefecture_name": "京都府",
-        "capital_city": "京都市",
-        "representative_area_code": "26100",
-    },
-    {
-        "prefecture_code": "27",
-        "prefecture_name": "大阪府",
-        "capital_city": "大阪市",
-        "representative_area_code": "27100",
-    },
-    {
-        "prefecture_code": "28",
-        "prefecture_name": "兵庫県",
-        "capital_city": "神戸市",
-        "representative_area_code": "28100",
-    },
-    {
-        "prefecture_code": "29",
-        "prefecture_name": "奈良県",
-        "capital_city": "奈良市",
-        "representative_area_code": "29201",
-    },
-    {
-        "prefecture_code": "30",
-        "prefecture_name": "和歌山県",
-        "capital_city": "和歌山市",
-        "representative_area_code": "30201",
-    },
-    {
-        "prefecture_code": "31",
-        "prefecture_name": "鳥取県",
-        "capital_city": "鳥取市",
-        "representative_area_code": "31201",
-    },
-    {
-        "prefecture_code": "32",
-        "prefecture_name": "島根県",
-        "capital_city": "松江市",
-        "representative_area_code": "32201",
-    },
-    {
-        "prefecture_code": "33",
-        "prefecture_name": "岡山県",
-        "capital_city": "岡山市",
-        "representative_area_code": "33100",
-    },
-    {
-        "prefecture_code": "34",
-        "prefecture_name": "広島県",
-        "capital_city": "広島市",
-        "representative_area_code": "34100",
-    },
-    {
-        "prefecture_code": "35",
-        "prefecture_name": "山口県",
-        "capital_city": "山口市",
-        "representative_area_code": "35203",
-    },
-    {
-        "prefecture_code": "36",
-        "prefecture_name": "徳島県",
-        "capital_city": "徳島市",
-        "representative_area_code": "36201",
-    },
-    {
-        "prefecture_code": "37",
-        "prefecture_name": "香川県",
-        "capital_city": "高松市",
-        "representative_area_code": "37201",
-    },
-    {
-        "prefecture_code": "38",
-        "prefecture_name": "愛媛県",
-        "capital_city": "松山市",
-        "representative_area_code": "38201",
-    },
-    {
-        "prefecture_code": "39",
-        "prefecture_name": "高知県",
-        "capital_city": "高知市",
-        "representative_area_code": "39201",
-    },
-    {
-        "prefecture_code": "40",
-        "prefecture_name": "福岡県",
-        "capital_city": "福岡市",
-        "representative_area_code": "40130",
-    },
-    {
-        "prefecture_code": "41",
-        "prefecture_name": "佐賀県",
-        "capital_city": "佐賀市",
-        "representative_area_code": "41201",
-    },
-    {
-        "prefecture_code": "42",
-        "prefecture_name": "長崎県",
-        "capital_city": "長崎市",
-        "representative_area_code": "42201",
-    },
-    {
-        "prefecture_code": "43",
-        "prefecture_name": "熊本県",
-        "capital_city": "熊本市",
-        "representative_area_code": "43100",
-    },
-    {
-        "prefecture_code": "44",
-        "prefecture_name": "大分県",
-        "capital_city": "大分市",
-        "representative_area_code": "44201",
-    },
-    {
-        "prefecture_code": "45",
-        "prefecture_name": "宮崎県",
-        "capital_city": "宮崎市",
-        "representative_area_code": "45201",
-    },
-    {
-        "prefecture_code": "46",
-        "prefecture_name": "鹿児島県",
-        "capital_city": "鹿児島市",
-        "representative_area_code": "46201",
-    },
-    {
-        "prefecture_code": "47",
-        "prefecture_name": "沖縄県",
-        "capital_city": "那覇市",
-        "representative_area_code": "47201",
-    },
-]
-
-PREFECTURE_BY_CODE: dict[str, Prefecture] = {p["prefecture_code"]: p for p in PREFECTURES}
-
-SPECIAL_REPRESENTATIVE_AREA_HISTORY: list[RepresentativeAreaHistoryRow] = [
-    {
-        "prefecture_code": "11",
-        "area_code": "11204",
-        "valid_from_year": 2000,
-        "valid_to_year": 2000,
-        "note": "浦和市【~2001年4月】",
-    },
-    {
-        "prefecture_code": "11",
-        "area_code": "11244",
-        "valid_from_year": 2001,
-        "valid_to_year": 2002,
-        "note": "さいたま市【2001年5月~2003年3月】",
-    },
-    {
-        "prefecture_code": "11",
-        "area_code": "11100",
-        "valid_from_year": 2003,
-        "valid_to_year": None,
-        "note": "さいたま市",
-    },
-    {
-        "prefecture_code": "15",
-        "area_code": "15201",
-        "valid_from_year": 2000,
-        "valid_to_year": 2006,
-        "note": "新潟市【~2007年3月】",
-    },
-    {"prefecture_code": "15", "area_code": "15100", "valid_from_year": 2007, "valid_to_year": None, "note": "新潟市"},
-    {
-        "prefecture_code": "22",
-        "area_code": "22201",
-        "valid_from_year": 2000,
-        "valid_to_year": 2004,
-        "note": "静岡市【~2005年3月】",
-    },
-    {"prefecture_code": "22", "area_code": "22100", "valid_from_year": 2005, "valid_to_year": None, "note": "静岡市"},
-    {
-        "prefecture_code": "33",
-        "area_code": "33201",
-        "valid_from_year": 2000,
-        "valid_to_year": 2008,
-        "note": "岡山市【~2009年3月】",
-    },
-    {"prefecture_code": "33", "area_code": "33100", "valid_from_year": 2009, "valid_to_year": None, "note": "岡山市"},
-    {
-        "prefecture_code": "43",
-        "area_code": "43201",
-        "valid_from_year": 2000,
-        "valid_to_year": 2011,
-        "note": "熊本市【~2012年3月】",
-    },
-    {"prefecture_code": "43", "area_code": "43100", "valid_from_year": 2012, "valid_to_year": None, "note": "熊本市"},
-]
-SPECIAL_REPRESENTATIVE_PREFECTURE_CODES = {row["prefecture_code"] for row in SPECIAL_REPRESENTATIVE_AREA_HISTORY}
+class PipelineConfig(TypedDict):
+    stats_data_id: str
+    target_item_codes: list[str]
+    primary_item_codes: list[str]
+    dashboard_item_name_keywords: list[str]
+    raw_dir: str
+    public_dir: str
+    source_url: str
+    api_limit: int
+    default_prefecture_code: str | None
 
 
-def build_representative_area_history() -> list[RepresentativeAreaHistoryRow]:
+MODULE_DIR = Path(__file__).resolve().parent
+DEFAULT_PIPELINE_CONFIG_PATH = MODULE_DIR / "config.example.json"
+PREFECTURES_PATH = MODULE_DIR / "master_data" / "prefectures.json"
+REPRESENTATIVE_AREA_HISTORY_PATH = MODULE_DIR / "master_data" / "representative_area_history.json"
+
+
+def read_json(path: Path) -> JsonValue:
+    return cast(JsonValue, json.loads(path.read_text(encoding="utf-8")))
+
+
+def require_object(value: JsonValue, source: str) -> JsonObject:
+    if not isinstance(value, dict):
+        raise ValueError(f"{source} must be a JSON object.")
+    return value
+
+
+def require_object_list(value: JsonValue, source: str) -> list[JsonObject]:
+    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+        raise ValueError(f"{source} must be a JSON object array.")
+    return cast(list[JsonObject], value)
+
+
+def require_str(value: JsonValue, key: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{key} must be a non-empty string.")
+    return value
+
+
+def require_optional_str(value: JsonValue, key: str) -> str | None:
+    if value is None:
+        return None
+    return require_str(value, key)
+
+
+def require_int(value: JsonValue, key: str) -> int:
+    if not isinstance(value, int):
+        raise ValueError(f"{key} must be an integer.")
+    return value
+
+
+def require_str_list(value: JsonValue, key: str) -> list[str]:
+    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
+        raise ValueError(f"{key} must be a non-empty string array.")
+    return cast(list[str], value)
+
+
+def load_pipeline_config(path: Path = DEFAULT_PIPELINE_CONFIG_PATH) -> PipelineConfig:
+    config = require_object(read_json(path), str(path))
+    return {
+        "stats_data_id": require_str(config.get("stats_data_id"), "stats_data_id"),
+        "target_item_codes": require_str_list(config.get("target_item_codes"), "target_item_codes"),
+        "primary_item_codes": require_str_list(config.get("primary_item_codes"), "primary_item_codes"),
+        "dashboard_item_name_keywords": require_str_list(
+            config.get("dashboard_item_name_keywords"), "dashboard_item_name_keywords"
+        ),
+        "raw_dir": require_str(config.get("raw_dir"), "raw_dir"),
+        "public_dir": require_str(config.get("public_dir"), "public_dir"),
+        "source_url": require_str(config.get("source_url"), "source_url"),
+        "api_limit": require_int(config.get("api_limit"), "api_limit"),
+        "default_prefecture_code": require_optional_str(
+            config.get("default_prefecture_code"), "default_prefecture_code"
+        ),
+    }
+
+
+DEFAULT_PIPELINE_CONFIG = load_pipeline_config()
+STATS_DATA_ID = DEFAULT_PIPELINE_CONFIG["stats_data_id"]
+SOURCE_URL = DEFAULT_PIPELINE_CONFIG["source_url"]
+
+
+def parse_prefecture(row: JsonObject) -> Prefecture:
+    return {
+        "prefecture_code": require_str(row.get("prefecture_code"), "prefecture_code"),
+        "prefecture_name": require_str(row.get("prefecture_name"), "prefecture_name"),
+        "capital_city": require_str(row.get("capital_city"), "capital_city"),
+        "representative_area_code": require_str(row.get("representative_area_code"), "representative_area_code"),
+    }
+
+
+def parse_representative_area_history_row(row: JsonObject) -> RepresentativeAreaHistoryRow:
+    return {
+        "prefecture_code": require_str(row.get("prefecture_code"), "prefecture_code"),
+        "area_code": require_str(row.get("area_code"), "area_code"),
+        "valid_from_year": require_int(row.get("valid_from_year"), "valid_from_year"),
+        "valid_to_year": require_int(row.get("valid_to_year"), "valid_to_year")
+        if row.get("valid_to_year") is not None
+        else None,
+        "note": require_str(row.get("note"), "note"),
+    }
+
+
+def load_prefectures(path: Path = PREFECTURES_PATH) -> list[Prefecture]:
+    return [parse_prefecture(row) for row in require_object_list(read_json(path), str(path))]
+
+
+def load_special_representative_area_history(
+    path: Path = REPRESENTATIVE_AREA_HISTORY_PATH,
+) -> list[RepresentativeAreaHistoryRow]:
+    return [parse_representative_area_history_row(row) for row in require_object_list(read_json(path), str(path))]
+
+
+def build_representative_area_history(
+    prefectures: list[Prefecture],
+    special_history: list[RepresentativeAreaHistoryRow],
+) -> list[RepresentativeAreaHistoryRow]:
+    special_prefecture_codes = {row["prefecture_code"] for row in special_history}
     history: list[RepresentativeAreaHistoryRow] = [
         {
             "prefecture_code": pref["prefecture_code"],
@@ -466,15 +241,73 @@ def build_representative_area_history() -> list[RepresentativeAreaHistoryRow]:
             "valid_to_year": None,
             "note": pref["capital_city"],
         }
-        for pref in PREFECTURES
-        if pref["prefecture_code"] not in SPECIAL_REPRESENTATIVE_PREFECTURE_CODES
+        for pref in prefectures
+        if pref["prefecture_code"] not in special_prefecture_codes
     ]
-    history.extend(SPECIAL_REPRESENTATIVE_AREA_HISTORY)
+    history.extend(special_history)
     history.sort(key=lambda row: (row["prefecture_code"], row["valid_from_year"], row["area_code"]))
     return history
 
 
-REPRESENTATIVE_AREA_HISTORY = build_representative_area_history()
+def validate_master_data(
+    prefectures: list[Prefecture],
+    representative_area_history: list[RepresentativeAreaHistoryRow],
+) -> list[str]:
+    errors: list[str] = []
+    prefecture_codes = [pref["prefecture_code"] for pref in prefectures]
+    if len(prefectures) != 47:
+        errors.append(f"prefectures must contain 47 rows, got {len(prefectures)}")
+    if len(prefecture_codes) != len(set(prefecture_codes)):
+        errors.append("prefecture_code must be unique")
+
+    prefecture_by_code = {pref["prefecture_code"]: pref for pref in prefectures}
+    history_by_prefecture: dict[str, list[RepresentativeAreaHistoryRow]] = {}
+    for row in representative_area_history:
+        pref_code = row["prefecture_code"]
+        if pref_code not in prefecture_by_code:
+            errors.append(f"representative area history has unknown prefecture_code: {pref_code}")
+        valid_to = row["valid_to_year"]
+        if valid_to is not None and valid_to < row["valid_from_year"]:
+            errors.append(f"representative area history has invalid year range: {pref_code} {row['area_code']}")
+        history_by_prefecture.setdefault(pref_code, []).append(row)
+
+    for pref_code, rows in history_by_prefecture.items():
+        ordered = sorted(rows, key=lambda row: row["valid_from_year"])
+        current_rows = [row for row in ordered if row["valid_to_year"] is None]
+        if len(current_rows) != 1:
+            errors.append(f"{pref_code} must have exactly one current representative area")
+        elif pref_code in prefecture_by_code:
+            expected_area = prefecture_by_code[pref_code]["representative_area_code"]
+            if current_rows[0]["area_code"] != expected_area:
+                errors.append(f"{pref_code} current representative area must be {expected_area}")
+
+        previous_to: int | None = None
+        for row in ordered:
+            if previous_to is not None and row["valid_from_year"] <= previous_to:
+                errors.append(f"{pref_code} representative area history has overlapping year ranges")
+            previous_to = row["valid_to_year"]
+
+    for pref_code in prefecture_codes:
+        if pref_code not in history_by_prefecture:
+            errors.append(f"{pref_code} has no representative area history")
+
+    return errors
+
+
+def load_master_data() -> tuple[list[Prefecture], list[RepresentativeAreaHistoryRow]]:
+    prefectures = load_prefectures()
+    representative_area_history = build_representative_area_history(
+        prefectures,
+        load_special_representative_area_history(),
+    )
+    errors = validate_master_data(prefectures, representative_area_history)
+    if errors:
+        raise ValueError("Invalid master data: " + "; ".join(errors))
+    return prefectures, representative_area_history
+
+
+PREFECTURES, REPRESENTATIVE_AREA_HISTORY = load_master_data()
+PREFECTURE_BY_CODE: dict[str, Prefecture] = {p["prefecture_code"]: p for p in PREFECTURES}
 
 
 def public_prefectures() -> list[PublicPrefecture]:
@@ -586,7 +419,16 @@ def stats_data_id(meta: JsonObject) -> str:
     return str(table.get("@id") or STATS_DATA_ID)
 
 
-def find_item_candidates(meta: JsonObject, item_codes: list[str]) -> dict[str, ItemValidation]:
+def find_item_candidates(
+    meta: JsonObject,
+    item_codes: list[str],
+    *,
+    primary_item_codes: list[str] | None = None,
+    dashboard_item_name_keywords: list[str] | None = None,
+) -> dict[str, ItemValidation]:
+    config = DEFAULT_PIPELINE_CONFIG
+    primary_item_code_set = set(primary_item_codes or config["primary_item_codes"])
+    dashboard_keywords = dashboard_item_name_keywords or config["dashboard_item_name_keywords"]
     result: dict[str, ItemValidation] = {}
     for item_code in item_codes:
         match: tuple[JsonObject, JsonObject] | None = None
@@ -607,7 +449,7 @@ def find_item_candidates(meta: JsonObject, item_codes: list[str]) -> dict[str, I
                 "dimension_id": None,
                 "dimension_name": None,
                 "filter_param": None,
-                "is_primary_target": item_code in {"01001", "1001"},
+                "is_primary_target": item_code in primary_item_code_set,
                 "include_in_dashboard": False,
                 "note": "対象表のメタ情報に品目コードが見つかりません。",
             }
@@ -616,7 +458,7 @@ def find_item_candidates(meta: JsonObject, item_codes: list[str]) -> dict[str, I
         obj, cls = match
         item_name = str(cls.get("@name", item_code))
         dimension_id = str(obj.get("@id") or "")
-        include = "米" in item_name
+        include = any(keyword in item_name for keyword in dashboard_keywords)
         result[item_code] = {
             "item_code": item_code,
             "item_name": item_name,
@@ -625,7 +467,7 @@ def find_item_candidates(meta: JsonObject, item_codes: list[str]) -> dict[str, I
             "dimension_id": dimension_id,
             "dimension_name": str(obj.get("@name", "")),
             "filter_param": filter_param_for_dimension(dimension_id),
-            "is_primary_target": item_code in {"01001", "1001"},
+            "is_primary_target": item_code in primary_item_code_set,
             "include_in_dashboard": include,
             "note": "米関連品目として表示対象に含めます。"
             if include
@@ -717,6 +559,7 @@ def build_public_payload(
     rows: list[AnnualPriceRow],
     retrieved_at: str,
     source_url: str = SOURCE_URL,
+    default_prefecture_code: str | None = None,
 ) -> PublicPayload:
     years = sorted({row["year"] for row in rows})
     items: list[PublicItem] = [
@@ -744,6 +587,7 @@ def build_public_payload(
         "stats_data_id": stats_data_id(meta),
         "source_table_name": table_name(meta),
         "source_url": source_url,
+        "default_prefecture_code": default_prefecture_code,
         "target_items": [item["item_code"] for item in items],
         "year_range": {"start": min(years), "end": max(years)} if years else None,
         "record_count": len(rows),

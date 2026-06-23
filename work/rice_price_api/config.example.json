@@ -1,7 +1,11 @@
 {
   "stats_data_id": "0003420453",
   "target_item_codes": ["01001", "01002"],
+  "primary_item_codes": ["01001", "1001"],
+  "dashboard_item_name_keywords": ["米"],
   "raw_dir": "work/rice_price_api/data/raw",
   "public_dir": "outputs/rice-dashboard/data",
-  "source_url": "https://www.e-stat.go.jp/dbview?sid=0003420453"
+  "source_url": "https://www.e-stat.go.jp/dbview?sid=0003420453",
+  "api_limit": 100000,
+  "default_prefecture_code": "13"
 }

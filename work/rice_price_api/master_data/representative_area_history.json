@@ -1,0 +1,79 @@
+[
+  {
+    "prefecture_code": "11",
+    "area_code": "11204",
+    "valid_from_year": 2000,
+    "valid_to_year": 2000,
+    "note": "浦和市【~2001年4月】"
+  },
+  {
+    "prefecture_code": "11",
+    "area_code": "11244",
+    "valid_from_year": 2001,
+    "valid_to_year": 2002,
+    "note": "さいたま市【2001年5月~2003年3月】"
+  },
+  {
+    "prefecture_code": "11",
+    "area_code": "11100",
+    "valid_from_year": 2003,
+    "valid_to_year": null,
+    "note": "さいたま市"
+  },
+  {
+    "prefecture_code": "15",
+    "area_code": "15201",
+    "valid_from_year": 2000,
+    "valid_to_year": 2006,
+    "note": "新潟市【~2007年3月】"
+  },
+  {
+    "prefecture_code": "15",
+    "area_code": "15100",
+    "valid_from_year": 2007,
+    "valid_to_year": null,
+    "note": "新潟市"
+  },
+  {
+    "prefecture_code": "22",
+    "area_code": "22201",
+    "valid_from_year": 2000,
+    "valid_to_year": 2004,
+    "note": "静岡市【~2005年3月】"
+  },
+  {
+    "prefecture_code": "22",
+    "area_code": "22100",
+    "valid_from_year": 2005,
+    "valid_to_year": null,
+    "note": "静岡市"
+  },
+  {
+    "prefecture_code": "33",
+    "area_code": "33201",
+    "valid_from_year": 2000,
+    "valid_to_year": 2008,
+    "note": "岡山市【~2009年3月】"
+  },
+  {
+    "prefecture_code": "33",
+    "area_code": "33100",
+    "valid_from_year": 2009,
+    "valid_to_year": null,
+    "note": "岡山市"
+  },
+  {
+    "prefecture_code": "43",
+    "area_code": "43201",
+    "valid_from_year": 2000,
+    "valid_to_year": 2011,
+    "note": "熊本市【~2012年3月】"
+  },
+  {
+    "prefecture_code": "43",
+    "area_code": "43100",
+    "valid_from_year": 2012,
+    "valid_to_year": null,
+    "note": "熊本市"
+  }
+]

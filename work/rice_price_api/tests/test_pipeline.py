@@ -2,14 +2,18 @@ import json
 import unittest
 
 from work.rice_price_api.rice_pipeline import (
+    DEFAULT_PIPELINE_CONFIG_PATH,
     AnnualPriceRow,
     JsonObject,
     build_public_payload,
     find_item_candidates,
     get_code_name,
+    load_master_data,
+    load_pipeline_config,
     normalize_stat_values,
     parse_price,
     prefecture_for_area_year,
+    validate_master_data,
     validate_public_payload,
 )
 
@@ -96,8 +100,38 @@ class RicePipelineTests(unittest.TestCase):
         self.assertIsNone(prefecture_for_area_year("43201", 2012))
         self.assertIsNone(prefecture_for_area_year("11203", 2025))
 
+    def test_load_pipeline_config_reads_default_config_file(self):
+        config = load_pipeline_config(DEFAULT_PIPELINE_CONFIG_PATH)
+
+        self.assertEqual(config["stats_data_id"], "0003420453")
+        self.assertEqual(config["target_item_codes"], ["01001", "01002"])
+        self.assertEqual(config["primary_item_codes"], ["01001", "1001"])
+        self.assertEqual(config["dashboard_item_name_keywords"], ["米"])
+        self.assertEqual(config["raw_dir"], "work/rice_price_api/data/raw")
+        self.assertEqual(config["public_dir"], "outputs/rice-dashboard/data")
+        self.assertEqual(config["api_limit"], 100000)
+        self.assertEqual(config["default_prefecture_code"], "13")
+
+    def test_master_data_is_valid_and_externalized(self):
+        prefectures, representative_area_history = load_master_data()
+
+        self.assertEqual(len(prefectures), 47)
+        self.assertEqual(validate_master_data(prefectures, representative_area_history), [])
+        self.assertTrue(
+            any(
+                row["prefecture_code"] == "11" and row["area_code"] == "11204" and row["valid_to_year"] == 2000
+                for row in representative_area_history
+            )
+        )
+
     def test_find_item_candidates_detects_requested_item_codes(self):
-        candidates = find_item_candidates(META_FIXTURE, ["1001", "1002", "9999"])
+        config = load_pipeline_config(DEFAULT_PIPELINE_CONFIG_PATH)
+        candidates = find_item_candidates(
+            META_FIXTURE,
+            ["1001", "1002", "9999"],
+            primary_item_codes=config["primary_item_codes"],
+            dashboard_item_name_keywords=config["dashboard_item_name_keywords"],
+        )
 
         self.assertEqual(candidates["1001"]["status"], "found")
         self.assertEqual(candidates["1001"]["item_name"], "うるち米")
@@ -246,9 +280,11 @@ class RicePipelineTests(unittest.TestCase):
             rows=rows,
             retrieved_at="2026-06-22T12:00:00Z",
             source_url="https://www.e-stat.go.jp/dbview?sid=0003420453",
+            default_prefecture_code="13",
         )
 
         self.assertEqual(payload["manifest"]["stats_data_id"], "0003420453")
+        self.assertEqual(payload["manifest"]["default_prefecture_code"], "13")
         self.assertEqual(payload["manifest"]["year_range"], {"start": 2025, "end": 2025})
         self.assertEqual(payload["items"][0]["item_code"], "1001")
         self.assertTrue(payload["items"][0]["include_in_dashboard"])
