@@ -34,7 +34,7 @@ def first_content_line(message: str) -> str:
 
 
 def is_git_generated_message(line: str) -> bool:
-    return line.startswith("Merge ") or line.startswith("Revert ")
+    return line.startswith(("Merge ", "Revert "))
 
 
 def validate_commit_message(message: str) -> list[str]:

@@ -7,13 +7,21 @@ src = ["scripts", "work/rice_price_api"]
 select = [
   "B",
   "C4",
+  "DTZ",
   "E",
   "ERA",
   "F",
+  "G",
   "I",
+  "PERF",
+  "PIE",
+  "PLC",
+  "PLE",
+  "PLW",
   "PTH",
   "RET",
   "RUF",
+  "S",
   "SIM",
   "T20",
   "UP",
@@ -26,6 +34,7 @@ select = [
 "scripts/check_secrets.py" = ["T201"]
 "scripts/install_hooks.py" = ["T201"]
 "work/rice_price_api/fetch_estat.py" = ["T201"]
+"work/rice_price_api/tests/**/*.py" = ["S"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -41,6 +50,3 @@ exclude = [
 ]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
-
-[tool.bandit]
-exclude_dirs = ["work/rice_price_api/tests"]

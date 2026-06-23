@@ -33,7 +33,7 @@ def request_json(endpoint: str, params: Mapping[str, str | int], retries: int = 
     for attempt in range(retries):
         try:
             # API_BASE is a fixed HTTPS e-Stat endpoint.
-            with urlopen(url, timeout=60) as response:  # nosec B310
+            with urlopen(url, timeout=60) as response:  # noqa: S310
                 payload = json.loads(response.read().decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise RuntimeError(f"API response root is not an object: {endpoint}")

@@ -289,9 +289,11 @@ def validate_master_data(
                 errors.append(f"{pref_code} representative area history has overlapping year ranges")
             previous_to = row["valid_to_year"]
 
-    for pref_code in prefecture_codes:
-        if pref_code not in history_by_prefecture:
-            errors.append(f"{pref_code} has no representative area history")
+    errors.extend(
+        f"{pref_code} has no representative area history"
+        for pref_code in prefecture_codes
+        if pref_code not in history_by_prefecture
+    )
 
     return errors
 

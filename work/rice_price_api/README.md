@@ -36,6 +36,14 @@ python3 work/rice_price_api/fetch_estat.py
 python3 scripts/check_quality.py
 ```
 
+Ruff の自動修正と format を実行してから、Pyright、シークレット検査、既存テストまで確認する場合は以下を使います。
+
+```bash
+python3 scripts/check_quality.py --fix
+```
+
+静的解析は Ruff と Pyright に集約しています。Bandit は Ruff の `S` ルールへ移行し、単独ツールとしては実行しません。
+
 初回のみ Git hooks を有効化してください。以後は通常の `git commit` 時に、標準品質チェックとコミットメッセージ形式チェックが自動実行されます。
 
 ```bash

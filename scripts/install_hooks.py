@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import stat
-import subprocess  # nosec B404
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,8 +32,8 @@ def main() -> int:
     for hook in HOOKS:
         make_executable(root / hook)
 
-    subprocess.run(  # nosec B603
-        ("git", "config", "core.hooksPath", ".githooks"),
+    subprocess.run(
+        ("git", "config", "core.hooksPath", ".githooks"),  # noqa: S607
         cwd=root,
         check=True,
     )

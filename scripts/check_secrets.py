@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-import subprocess  # nosec B404
+import subprocess
 from pathlib import Path
 
 FORBIDDEN_FILE_PATTERNS = (
@@ -40,8 +40,8 @@ PLACEHOLDER_VALUES = {
 
 def git_candidate_files(project_root: Path) -> list[str]:
     # The command is fixed; project_root only selects the repository inspected by this local checker.
-    result = subprocess.run(  # nosec
-        ["git", "-C", str(project_root), "ls-files", "--cached", "--others", "--exclude-standard"],
+    result = subprocess.run(  # noqa: S603
+        ["git", "-C", str(project_root), "ls-files", "--cached", "--others", "--exclude-standard"],  # noqa: S607
         check=True,
         capture_output=True,
         text=True,
