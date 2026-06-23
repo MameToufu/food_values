@@ -126,6 +126,66 @@ test("recentRowsThroughYear limits trend rows to the latest five years through s
   assert.deepEqual(calculations.recentRowsThroughYear(rows, 2024).map((row) => row.year), [2020, 2021, 2022, 2023, 2024]);
 });
 
+test("trendRowsForPrefecture returns latest selected-prefecture rows with yoy values", () => {
+  const calculations = loadCalculations();
+  const rows = [
+    { item_code: "rice", year: 2020, prefecture_code: "13", price_yen: 2100, is_prefectural_capital: true },
+    { item_code: "rice", year: 2021, prefecture_code: "13", price_yen: 2205, is_prefectural_capital: true },
+    { item_code: "rice", year: 2022, prefecture_code: "13", price_yen: 2000, is_prefectural_capital: true },
+    { item_code: "rice", year: 2023, prefecture_code: "13", price_yen: null, is_prefectural_capital: true },
+    { item_code: "rice", year: 2024, prefecture_code: "13", price_yen: 2500, is_prefectural_capital: true },
+    { item_code: "rice", year: 2025, prefecture_code: "13", price_yen: 3000, is_prefectural_capital: true },
+    { item_code: "rice", year: 2025, prefecture_code: "40", price_yen: 2800, is_prefectural_capital: true },
+    { item_code: "rice", year: 2025, prefecture_code: "13", price_yen: 4000, is_prefectural_capital: false },
+    { item_code: "other", year: 2025, prefecture_code: "13", price_yen: 5000, is_prefectural_capital: true },
+  ];
+
+  const trendRows = calculations.trendRowsForPrefecture(rows, "rice", "13", 2025, 4);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(trendRows)), [
+    {
+      item_code: "rice",
+      year: 2025,
+      prefecture_code: "13",
+      price_yen: 3000,
+      is_prefectural_capital: true,
+      yoy_diff: 500,
+      yoy_percent: 20,
+      previous_price_yen: 2500,
+    },
+    {
+      item_code: "rice",
+      year: 2024,
+      prefecture_code: "13",
+      price_yen: 2500,
+      is_prefectural_capital: true,
+      yoy_diff: null,
+      yoy_percent: null,
+      previous_price_yen: null,
+    },
+    {
+      item_code: "rice",
+      year: 2022,
+      prefecture_code: "13",
+      price_yen: 2000,
+      is_prefectural_capital: true,
+      yoy_diff: -205,
+      yoy_percent: -9.297052154195011,
+      previous_price_yen: 2205,
+    },
+    {
+      item_code: "rice",
+      year: 2021,
+      prefecture_code: "13",
+      price_yen: 2205,
+      is_prefectural_capital: true,
+      yoy_diff: 105,
+      yoy_percent: 5,
+      previous_price_yen: 2100,
+    },
+  ]);
+});
+
 test("loadDashboardData prefers embedded data before using fetch", async () => {
   const calculations = loadCalculations();
   const embedded = {

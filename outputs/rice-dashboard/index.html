@@ -8,20 +8,25 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">e-Stat 小売物価統計調査</p>
-        <h1>米価格ダッシュボード</h1>
+    <header class="dashboardHeader">
+      <div class="headerTop">
+        <div class="brandBlock">
+          <p class="eyebrow">e-Stat 小売物価統計調査</p>
+          <h1>米価格ダッシュボード</h1>
+        </div>
+        <div class="source">
+          <a id="sourceLink" class="sourceButton" href="https://www.e-stat.go.jp/dbview?sid=0003420453" target="_blank" rel="noreferrer"
+            >e-Stat Source</a
+          >
+          <span id="updatedAt">データ取得日を確認中</span>
+        </div>
       </div>
-      <div class="source">
-        <span id="updatedAt">更新日を確認中</span>
-        <a id="sourceLink" href="https://www.e-stat.go.jp/dbview?sid=0003420453" target="_blank" rel="noreferrer">出典（e-Stat）</a>
-      </div>
-    </header>
 
-    <main class="layout">
-      <aside class="filters" aria-label="表示条件">
-        <h2 class="filtersTitle">表示条件</h2>
+      <div class="filterBar" aria-label="表示条件">
+        <div class="filterTitle">
+          <span class="filterMark" aria-hidden="true"></span>
+          <span>表示条件</span>
+        </div>
         <label>
           品目
           <select id="itemSelect"></select>
@@ -34,101 +39,96 @@
           都道府県
           <select id="prefectureSelect"></select>
         </label>
-        <div class="notice">
-          都道府県の代表値は県庁所在地の小売価格です。人口15万人以上の追加都市はデータに残し、都道府県比較では除外します。
-        </div>
-      </aside>
+        <p class="filterNotice">
+          本ダッシュボードのデータは、総務省統計局「小売物価統計調査」の公開データに基づいています。
+        </p>
+      </div>
+    </header>
 
-      <section class="workspace">
-        <section class="summaryBlock" aria-labelledby="summaryTitle">
-          <div class="summaryHeader">
+    <main class="layout">
+      <section class="summary" aria-label="分析サマリー">
+        <article class="metricCard primary">
+          <span class="metricLabel" id="selectedPriceLabel">選択都道府県の平均価格</span>
+          <strong class="metricValue xl" id="selectedPrice">-</strong>
+          <p class="metricSub" id="selectedPriceSub">データを読み込み中</p>
+          <p class="metricDelta" id="selectedPriceDelta">-</p>
+        </article>
+        <article class="metricCard">
+          <span class="metricLabel">全国順位</span>
+          <strong class="metricValue" id="nationalRank">-</strong>
+          <p class="metricSub" id="nationalRankSub">高い順</p>
+        </article>
+        <article class="metricCard">
+          <span class="metricLabel">前年比</span>
+          <strong class="metricValue emphasis" id="yoyDelta">-</strong>
+          <p class="metricSub" id="yoyDeltaSub">前年データなし</p>
+        </article>
+        <article class="metricCard splitMetric">
+          <div class="splitMetricRow">
             <div>
-              <h2 id="summaryTitle">価格状況を計算中</h2>
-              <p id="summaryDescription">選択した品目・年・都道府県の価格水準を表示します。</p>
+              <span class="metricLabel">最高値</span>
+              <strong class="splitValue" id="highestPrice">-</strong>
             </div>
-            <span class="pill" id="summaryScope">県庁所在地データ</span>
+            <span class="locationBadge" id="highestPriceSub">-</span>
           </div>
-
-          <div class="summary" aria-label="分析サマリー">
-            <article class="summaryCard primary">
-              <span class="summaryLabel">選択都道府県の平均価格</span>
-              <strong class="summaryValue" id="selectedPrice">-</strong>
-              <p class="summarySub" id="selectedPriceSub">データを読み込み中</p>
-            </article>
-            <article class="summaryCard">
-              <span class="summaryLabel">全国順位</span>
-              <strong class="summaryValue" id="nationalRank">-</strong>
-              <p class="summarySub" id="nationalRankSub">高い順</p>
-            </article>
-            <article class="summaryCard">
-              <span class="summaryLabel">全国平均との差</span>
-              <strong class="summaryValue" id="nationalDelta">-</strong>
-              <p class="summarySub" id="nationalDeltaSub">全国平均との比較</p>
-            </article>
-            <article class="summaryCard">
-              <span class="summaryLabel">前年比</span>
-              <strong class="summaryValue" id="yoyDelta">-</strong>
-              <p class="summarySub" id="yoyDeltaSub">前年データなし</p>
-            </article>
-            <article class="summaryCard">
-              <span class="summaryLabel">最高値</span>
-              <strong class="summaryValue compact" id="highestPrice">-</strong>
-              <p class="summarySub" id="highestPriceSub">選択年・品目内</p>
-            </article>
-            <article class="summaryCard">
-              <span class="summaryLabel">最安値</span>
-              <strong class="summaryValue compact" id="lowestPrice">-</strong>
-              <p class="summarySub" id="lowestPriceSub">選択年・品目内</p>
-            </article>
+          <div class="splitMetricRow low">
+            <div>
+              <span class="metricLabel">最安値</span>
+              <strong class="splitValue" id="lowestPrice">-</strong>
+            </div>
+            <span class="locationBadge" id="lowestPriceSub">-</span>
           </div>
-        </section>
+        </article>
+      </section>
 
-        <div class="chartGrid">
-          <section class="panel">
-            <div class="panelHeader">
-              <div>
-                <h2>都道府県別 価格比較</h2>
-                <p id="barDescription">選択年の県庁所在地価格を高い順に比較します。</p>
-              </div>
-              <span class="pill">高い順</span>
-            </div>
-            <div id="barChart" class="chart" role="img" aria-label="都道府県別価格比較グラフ"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panelHeader">
-              <div>
-                <h2>価格推移</h2>
-                <p id="lineDescription">選択都道府県と全国平均の年平均価格推移です。</p>
-              </div>
-            </div>
-            <div id="lineChart" class="chart line" role="img" aria-label="選択都道府県と全国平均の時系列グラフ"></div>
-          </section>
-        </div>
-
-        <section class="panel">
+      <div class="chartGrid">
+        <section class="panel comparisonPanel">
           <div class="panelHeader">
             <div>
-              <h2>データ表（県庁所在地データ）</h2>
-              <p>現在の条件に一致する価格データを価格の高い順に表示します。</p>
+              <h2 id="barTitle">都道府県別 価格比較</h2>
+              <p id="barDescription">選択年の県庁所在地価格を高い順に比較します。</p>
             </div>
           </div>
-          <div class="tableWrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>順位</th>
-                  <th>年</th>
-                  <th>品目</th>
-                  <th>都道府県</th>
-                  <th>代表地点</th>
-                  <th>価格</th>
-                </tr>
-              </thead>
-              <tbody id="priceTable"></tbody>
-            </table>
-          </div>
+          <div id="barChart" class="chart" role="img" aria-label="都道府県別価格比較グラフ"></div>
         </section>
+
+        <section class="panel trendPanel">
+          <div class="panelHeader">
+            <div>
+              <h2 id="lineTitle">価格推移</h2>
+              <p id="lineDescription">選択都道府県と全国平均の年平均価格推移です。</p>
+            </div>
+          </div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="legendLine selected"></i>選択都道府県</span>
+            <span><i class="legendLine average"></i>全国平均</span>
+          </div>
+          <div id="lineChart" class="chart line" role="img" aria-label="選択都道府県と全国平均の時系列グラフ"></div>
+        </section>
+      </div>
+
+      <section class="panel tablePanel">
+        <div class="panelHeader">
+          <div>
+            <h2>データ表（県庁所在地データ）</h2>
+            <p id="tableDescription">選択都道府県の年平均価格を新しい順に表示します。</p>
+          </div>
+        </div>
+        <div class="tableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>年</th>
+                <th>品目</th>
+                <th>都道府県</th>
+                <th>代表地点</th>
+                <th>価格</th>
+                <th>前年比</th>
+              </tr>
+            </thead>
+            <tbody id="priceTable"></tbody>
+          </table>
+        </div>
       </section>
     </main>
 
