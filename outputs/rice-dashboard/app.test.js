@@ -126,6 +126,19 @@ test("recentRowsThroughYear limits trend rows to the latest five years through s
   assert.deepEqual(calculations.recentRowsThroughYear(rows, 2024).map((row) => row.year), [2020, 2021, 2022, 2023, 2024]);
 });
 
+test("formatShortYear returns two digit year labels", () => {
+  const calculations = loadCalculations();
+
+  assert.equal(calculations.formatShortYear(2021), "21");
+  assert.equal(calculations.formatShortYear(2002), "02");
+});
+
+test("chartTicks returns evenly spaced axis ticks", () => {
+  const calculations = loadCalculations();
+
+  assert.deepEqual(JSON.parse(JSON.stringify(calculations.chartTicks(1826, 5260, 5))), [1500, 2500, 3500, 4500, 5500]);
+});
+
 test("trendRowsForPrefecture returns latest selected-prefecture rows with yoy values", () => {
   const calculations = loadCalculations();
   const rows = [

@@ -394,6 +394,10 @@ select {
   padding-top: 8px;
 }
 
+.trendPanel .chart.line {
+  min-height: 0;
+}
+
 .chart svg {
   display: block;
   min-width: 560px;
@@ -402,7 +406,7 @@ select {
 }
 
 .trendPanel .chart svg {
-  min-width: 420px;
+  min-width: 100%;
 }
 
 .empty {
@@ -466,6 +470,16 @@ select {
   stroke-width: 1.4;
 }
 
+.chart .averageLabelBackground {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+
+.chart .averageLabel {
+  fill: var(--primary);
+  font-weight: 800;
+}
+
 .chart .selectedLine {
   fill: none;
   stroke: var(--selected);
@@ -516,6 +530,7 @@ th {
 }
 
 td {
+  background: var(--surface);
   font-weight: 600;
 }
 
@@ -524,8 +539,7 @@ th:nth-last-child(-n + 2) {
   text-align: right;
 }
 
-tbody tr:hover,
-.selectedYearRow {
+tbody tr:hover td {
   background: var(--surface-table);
 }
 
@@ -633,5 +647,9 @@ footer {
   .chart,
   .chart.line {
     min-height: 0;
+  }
+
+  .trendPanel .chart svg {
+    min-width: 340px;
   }
 }

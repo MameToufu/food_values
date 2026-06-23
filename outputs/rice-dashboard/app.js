@@ -266,6 +266,26 @@ function formatSignedPercent(value) {
   return "0.0%";
 }
 
+function formatShortYear(year) {
+  return String(Number(year) % 100).padStart(2, "0");
+}
+
+function chartTicks(minValue, maxValue, count = 5) {
+  const tickCount = Math.max(2, count);
+  const rawRange = Math.max(1, Number(maxValue) - Number(minValue));
+  const targetStep = rawRange / (tickCount - 1);
+  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+  const normalized = targetStep / magnitude;
+  const step =
+    (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
+  const halfStep = step / 2;
+  let minTick = Math.floor(Number(minValue) / halfStep) * halfStep;
+  while (minTick + step * (tickCount - 1) < Number(maxValue)) {
+    minTick += halfStep;
+  }
+  return Array.from({ length: tickCount }, (_, index) => Math.round(minTick + step * index));
+}
+
 function setText(element, value) {
   element.textContent = value;
 }
@@ -357,7 +377,7 @@ function renderBarChart() {
   const entries = compactRankedRows(rows, state.prefectureCode, { topCount: 3, bottomCount: 2 });
   const width = 780;
   const rowHeight = 34;
-  const top = 18;
+  const top = 46;
   const bottom = 44;
   const height = entries.length * rowHeight + top + bottom;
   const left = 132;
@@ -376,7 +396,7 @@ function renderBarChart() {
     .map((entry, index) => {
       const { row, rank, isSelected } = entry;
       const y = top + index * rowHeight;
-      const label = `${rank}位 ${row.prefecture_name}${isSelected ? "（選択中）" : ""}`;
+      const label = `${rank}位 ${row.prefecture_name}`;
       const barWidth = Math.max(2, xFor(priceValue(row)) - left);
       const labelClass = isSelected ? "label--selected" : "barLabel";
       const valueClass = isSelected ? "value--selected" : "barLabel";
@@ -402,7 +422,8 @@ function renderBarChart() {
   const averageLine = avgX
     ? `
       <line class="averageLine" x1="${avgX}" y1="8" x2="${avgX}" y2="${height - 30}"></line>
-      <text class="axisLabel" x="${Math.min(width - 96, avgX + 6)}" y="${height - 28}">全国平均 ${escapeSvgText(formatYen(average))}</text>
+      <rect class="averageLabelBackground" x="${Math.min(width - right - 104, Math.max(left + 8, avgX + 8))}" y="12" width="104" height="20" rx="4"></rect>
+      <text class="axisLabel averageLabel" x="${Math.min(width - right - 98, Math.max(left + 14, avgX + 14))}" y="26">全国平均 ${escapeSvgText(formatYen(average))}</text>
     `
     : "";
 
@@ -443,50 +464,54 @@ function renderLineChart() {
   const displayAverageRows = recentRowsThroughYear(averageRows, state.year);
   const combinedRows = [...displaySelectedRows, ...displayAverageRows];
   const width = 760;
-  const height = 246;
-  const pad = { top: 32, right: 92, bottom: 36, left: 62 };
+  const height = 420;
+  const pad = { top: 58, right: 92, bottom: 58, left: 74 };
   const years = combinedRows.map((row) => row.year);
   const prices = combinedRows.map((row) => row.price_yen);
   const minYear = Math.min(...years);
   const maxYear = Math.max(...years);
   const rawMin = Math.min(...prices);
   const rawMax = Math.max(...prices);
-  const spread = Math.max(1, rawMax - rawMin);
-  const minPrice = Math.max(0, rawMin - spread * 0.12);
-  const maxPrice = rawMax + spread * 0.12;
+  const ticks = chartTicks(rawMin, rawMax, 5);
+  const minPrice = ticks[0];
+  const maxPrice = ticks[ticks.length - 1];
   const xFor = (year) => pad.left + ((year - minYear) / Math.max(1, maxYear - minYear)) * (width - pad.left - pad.right);
   const yFor = (price) => height - pad.bottom - ((price - minPrice) / Math.max(1, maxPrice - minPrice)) * (height - pad.top - pad.bottom);
-  const selectedLatest = displaySelectedRows[displaySelectedRows.length - 1];
-  const averageLatest = displayAverageRows[displayAverageRows.length - 1];
   const averagePoints = displayAverageRows.length > 1 ? linePoints(displayAverageRows, xFor, yFor) : "";
-  const selectedLabelX = Math.min(width - pad.right - 78, xFor(selectedLatest.year) + 8);
-  const averageLabelX = averageLatest ? Math.min(width - pad.right - 92, xFor(averageLatest.year) + 8) : 0;
+  const gridLines = ticks
+    .map((tick) => {
+      const y = yFor(tick);
+      return `
+        <line class="gridLine" x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}"></line>
+        <text class="tickLabel" x="${pad.left - 12}" y="${y + 4}" text-anchor="end">${escapeSvgText(Math.round(tick).toLocaleString("ja-JP"))}</text>
+      `;
+    })
+    .join("");
+  const yearLabels = displaySelectedRows
+    .map((row) => `<text class="tickLabel" x="${xFor(row.year)}" y="${height - 14}" text-anchor="middle">${formatShortYear(row.year)}</text>`)
+    .join("");
   const selectedDots = displaySelectedRows
-    .map(
-      (row) =>
-        `<circle cx="${xFor(row.year)}" cy="${yFor(row.price_yen)}" r="3.5" fill="var(--selected)"><title>${row.year}: ${formatYen(row.price_yen)}</title></circle>`
-    )
+    .map((row, index) => {
+      const x = xFor(row.year);
+      const y = yFor(row.price_yen);
+      const labelX = Math.min(width - pad.right - 26, Math.max(pad.left + 8, x + (index === displaySelectedRows.length - 1 ? -4 : 0)));
+      const labelAnchor = index === displaySelectedRows.length - 1 ? "end" : "middle";
+      return `
+        <circle cx="${x}" cy="${y}" r="3.5" fill="var(--selected)"><title>${row.year}: ${formatYen(row.price_yen)}</title></circle>
+        <text class="value--selected trendValueLabel" x="${labelX}" y="${y - 9}" text-anchor="${labelAnchor}">${escapeSvgText(Math.round(row.price_yen).toLocaleString("ja-JP"))}</text>
+      `;
+    })
     .join("");
 
   els.lineChart.innerHTML = `
     <svg viewBox="0 0 ${width} ${height}" aria-hidden="true">
-      <line class="gridLine" x1="${pad.left}" y1="${pad.top}" x2="${width - pad.right}" y2="${pad.top}"></line>
+      ${gridLines}
       <line class="axis" x1="${pad.left}" y1="${height - pad.bottom}" x2="${width - pad.right}" y2="${height - pad.bottom}"></line>
       <line class="axis" x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${height - pad.bottom}"></line>
       ${averagePoints ? `<polyline class="averageTrendLine" points="${averagePoints}"></polyline>` : ""}
       <polyline class="selectedLine" points="${linePoints(displaySelectedRows, xFor, yFor)}"></polyline>
       ${selectedDots}
-      <text class="tickLabel" x="${pad.left}" y="${height - 14}">${minYear}</text>
-      <text class="tickLabel" x="${width - pad.right}" y="${height - 14}" text-anchor="end">${maxYear}</text>
-      <text class="tickLabel" x="8" y="${pad.top + 4}">${escapeSvgText(formatYen(maxPrice))}</text>
-      <text class="tickLabel" x="8" y="${height - pad.bottom}">${escapeSvgText(formatYen(minPrice))}</text>
-      <circle cx="${xFor(selectedLatest.year)}" cy="${yFor(selectedLatest.price_yen)}" r="5" fill="var(--selected)"></circle>
-      <text class="value--selected" x="${selectedLabelX}" y="${yFor(selectedLatest.price_yen) - 8}">${escapeSvgText(formatYen(selectedLatest.price_yen))}</text>
-      ${
-        averageLatest
-          ? `<text class="axisLabel" x="${averageLabelX}" y="${yFor(averageLatest.price_yen) + 18}">全国平均 ${escapeSvgText(formatYen(averageLatest.price_yen))}</text>`
-          : ""
-      }
+      ${yearLabels}
     </svg>
   `;
 }
@@ -514,9 +539,6 @@ function renderTable() {
   }
   rows.forEach((row) => {
     const tr = document.createElement("tr");
-    if (Number(row.year) === Number(state.year)) {
-      tr.className = "selectedYearRow";
-    }
     appendCell(tr, `${row.year}`);
     appendCell(tr, displayItemName(row.item_name) || itemName);
     appendCell(tr, row.prefecture_name || prefectureName);
@@ -603,6 +625,8 @@ window.dashboardCalculations = {
   formatSignedYen,
   formatPercent,
   formatSignedPercent,
+  formatShortYear,
+  chartTicks,
   loadDashboardData,
   preferredInitialSelection,
   recentRowsThroughYear,
