@@ -15,12 +15,13 @@
       </div>
       <div class="source">
         <span id="updatedAt">更新日を確認中</span>
-        <a id="sourceLink" href="https://www.e-stat.go.jp/dbview?sid=0003420453" target="_blank" rel="noreferrer">出典</a>
+        <a id="sourceLink" href="https://www.e-stat.go.jp/dbview?sid=0003420453" target="_blank" rel="noreferrer">出典（e-Stat）</a>
       </div>
     </header>
 
     <main class="layout">
       <aside class="filters" aria-label="表示条件">
+        <h2 class="filtersTitle">表示条件</h2>
         <label>
           品目
           <select id="itemSelect"></select>
@@ -39,52 +40,84 @@
       </aside>
 
       <section class="workspace">
-        <section class="metrics" aria-label="データ概要">
-          <div>
-            <span>対象年</span>
-            <strong id="yearRange">-</strong>
-          </div>
-          <div>
-            <span>表示レコード</span>
-            <strong id="recordCount">0</strong>
-          </div>
-          <div>
-            <span>選択品目</span>
-            <strong id="activeItem">-</strong>
-          </div>
-        </section>
-
-        <section class="panel">
-          <div class="panelHeader">
+        <section class="summaryBlock" aria-labelledby="summaryTitle">
+          <div class="summaryHeader">
             <div>
-              <h2>都道府県比較</h2>
-              <p id="barDescription">選択年の県庁所在地価格を比較します。</p>
+              <h2 id="summaryTitle">価格状況を計算中</h2>
+              <p id="summaryDescription">選択した品目・年・都道府県の価格水準を表示します。</p>
             </div>
+            <span class="pill" id="summaryScope">県庁所在地データ</span>
           </div>
-          <div id="barChart" class="chart" role="img" aria-label="都道府県別価格グラフ"></div>
+
+          <div class="summary" aria-label="分析サマリー">
+            <article class="summaryCard primary">
+              <span class="summaryLabel">選択都道府県の平均価格</span>
+              <strong class="summaryValue" id="selectedPrice">-</strong>
+              <p class="summarySub" id="selectedPriceSub">データを読み込み中</p>
+            </article>
+            <article class="summaryCard">
+              <span class="summaryLabel">全国順位</span>
+              <strong class="summaryValue" id="nationalRank">-</strong>
+              <p class="summarySub" id="nationalRankSub">高い順</p>
+            </article>
+            <article class="summaryCard">
+              <span class="summaryLabel">全国平均との差</span>
+              <strong class="summaryValue" id="nationalDelta">-</strong>
+              <p class="summarySub" id="nationalDeltaSub">全国平均との比較</p>
+            </article>
+            <article class="summaryCard">
+              <span class="summaryLabel">前年比</span>
+              <strong class="summaryValue" id="yoyDelta">-</strong>
+              <p class="summarySub" id="yoyDeltaSub">前年データなし</p>
+            </article>
+            <article class="summaryCard">
+              <span class="summaryLabel">最高値</span>
+              <strong class="summaryValue compact" id="highestPrice">-</strong>
+              <p class="summarySub" id="highestPriceSub">選択年・品目内</p>
+            </article>
+            <article class="summaryCard">
+              <span class="summaryLabel">最安値</span>
+              <strong class="summaryValue compact" id="lowestPrice">-</strong>
+              <p class="summarySub" id="lowestPriceSub">選択年・品目内</p>
+            </article>
+          </div>
         </section>
 
-        <section class="panel">
-          <div class="panelHeader">
-            <div>
-              <h2>時系列</h2>
-              <p id="lineDescription">選択都道府県の年平均価格推移です。</p>
+        <div class="chartGrid">
+          <section class="panel">
+            <div class="panelHeader">
+              <div>
+                <h2>都道府県別 価格比較</h2>
+                <p id="barDescription">選択年の県庁所在地価格を高い順に比較します。</p>
+              </div>
+              <span class="pill">高い順</span>
             </div>
-          </div>
-          <div id="lineChart" class="chart line" role="img" aria-label="年平均価格の時系列グラフ"></div>
-        </section>
+            <div id="barChart" class="chart" role="img" aria-label="都道府県別価格比較グラフ"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panelHeader">
+              <div>
+                <h2>価格推移</h2>
+                <p id="lineDescription">選択都道府県と全国平均の年平均価格推移です。</p>
+              </div>
+            </div>
+            <div id="lineChart" class="chart line" role="img" aria-label="選択都道府県と全国平均の時系列グラフ"></div>
+          </section>
+        </div>
 
         <section class="panel">
           <div class="panelHeader">
             <div>
-              <h2>データ表</h2>
-              <p>現在の条件に一致する県庁所在地データです。</p>
+              <h2>データ表（県庁所在地データ）</h2>
+              <p>現在の条件に一致する価格データを価格の高い順に表示します。</p>
             </div>
           </div>
           <div class="tableWrap">
             <table>
               <thead>
                 <tr>
+                  <th>順位</th>
                   <th>年</th>
                   <th>品目</th>
                   <th>都道府県</th>
@@ -103,6 +136,7 @@
       <span id="dataStatus">データを読み込み中</span>
     </footer>
 
+    <script src="./data/dashboard-data.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

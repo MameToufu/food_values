@@ -1,0 +1,149 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+function loadCalculations() {
+  const appPath = path.join(__dirname, "app.js");
+  const code = fs.readFileSync(appPath, "utf8");
+  const noopElement = {
+    addEventListener() {},
+    append() {},
+    classList: {
+      add() {},
+      remove() {},
+    },
+    querySelector() {
+      return noopElement;
+    },
+    replaceChildren() {},
+    setAttribute() {},
+    style: {},
+  };
+  const context = {
+    console,
+    document: {
+      createElement() {
+        return { ...noopElement };
+      },
+      createElementNS() {
+        return { ...noopElement };
+      },
+      querySelector() {
+        return { ...noopElement };
+      },
+    },
+    fetch: async () => {
+      throw new Error("fetch should not run during calculation tests");
+    },
+    window: { __dashboardTestMode: true },
+  };
+  context.globalThis = context;
+  vm.runInNewContext(code, context, { filename: appPath });
+  return context.window.dashboardCalculations;
+}
+
+test("summary calculations rank selected prefecture and compute deltas", () => {
+  const calculations = loadCalculations();
+  const rows = [
+    { item_code: "rice", year: 2024, prefecture_code: "01", prefecture_name: "北海道", price_yen: 3200, is_prefectural_capital: true },
+    { item_code: "rice", year: 2024, prefecture_code: "13", prefecture_name: "東京都", price_yen: 2800, is_prefectural_capital: true },
+    { item_code: "rice", year: 2024, prefecture_code: "40", prefecture_name: "福岡県", price_yen: 2600, is_prefectural_capital: true },
+  ];
+
+  assert.equal(calculations.nationalAverage(rows), 2866.6666666666665);
+  assert.equal(calculations.selectedRank(rows, "13").rank, 2);
+  assert.equal(calculations.highestLowestRows(rows).highest.prefecture_name, "北海道");
+  assert.equal(calculations.highestLowestRows(rows).lowest.prefecture_name, "福岡県");
+});
+
+test("yoyChange returns null values when previous year data is missing", () => {
+  const calculations = loadCalculations();
+  const result = calculations.yoyChange(
+    { price_yen: 3000 },
+    null
+  );
+
+  assert.equal(result.diff, null);
+  assert.equal(result.percent, null);
+  assert.equal(result.previous, null);
+});
+
+test("averageByYear uses only valid prefectural capital prices", () => {
+  const calculations = loadCalculations();
+  const rows = [
+    { item_code: "rice", year: 2023, price_yen: 2000, is_prefectural_capital: true },
+    { item_code: "rice", year: 2023, price_yen: 3000, is_prefectural_capital: true },
+    { item_code: "rice", year: 2023, price_yen: 9000, is_prefectural_capital: false },
+    { item_code: "rice", year: 2024, price_yen: null, is_prefectural_capital: true },
+    { item_code: "rice", year: 2024, price_yen: 4000, is_prefectural_capital: true },
+  ];
+
+  assert.deepEqual(JSON.parse(JSON.stringify(calculations.averageByYear(rows, "rice"))), [
+    { year: 2023, price_yen: 2500 },
+    { year: 2024, price_yen: 4000 },
+  ]);
+});
+
+test("preferredInitialSelection chooses latest year, item 01001, and Tokyo when available", () => {
+  const calculations = loadCalculations();
+  const result = calculations.preferredInitialSelection({
+    items: [{ item_code: "01002" }, { item_code: "01001" }],
+    years: [2023, 2025, 2024],
+    prefectures: [{ prefecture_code: "40" }, { prefecture_code: "13" }],
+  });
+
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { itemCode: "01001", year: 2025, prefectureCode: "13" });
+});
+
+test("displayItemName removes item code and shortens rice item labels", () => {
+  const calculations = loadCalculations();
+
+  assert.equal(calculations.displayItemName('1001 うるち米(単一原料米,「コシヒカリ」)'), "うるち米（コシヒカリ）");
+  assert.equal(calculations.displayItemName('1002 うるち米(単一原料米,「コシヒカリ」以外)'), "うるち米（コシヒカリ以外）");
+});
+
+test("compactRankedRows keeps top rows, selected row, and bottom rows without duplicates", () => {
+  const calculations = loadCalculations();
+  const rows = Array.from({ length: 12 }, (_, index) => ({
+    prefecture_code: String(index + 1).padStart(2, "0"),
+    prefecture_name: `県${index + 1}`,
+    price_yen: 1200 - index * 10,
+    is_prefectural_capital: true,
+  }));
+
+  const compact = calculations.compactRankedRows(rows, "08");
+
+  assert.deepEqual(JSON.parse(JSON.stringify(compact.map((entry) => entry.rank))), [1, 2, 3, 4, 5, 8, 10, 11, 12]);
+  assert.equal(compact.find((entry) => entry.row.prefecture_code === "08").isSelected, true);
+});
+
+test("recentRowsThroughYear limits trend rows to the latest five years through selected year", () => {
+  const calculations = loadCalculations();
+  const rows = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((year) => ({ year, price_yen: year }));
+
+  assert.deepEqual(calculations.recentRowsThroughYear(rows, 2024).map((row) => row.year), [2020, 2021, 2022, 2023, 2024]);
+});
+
+test("loadDashboardData prefers embedded data before using fetch", async () => {
+  const calculations = loadCalculations();
+  const embedded = {
+    manifest: { schema_version: "test" },
+    items: [{ item_code: "01001" }],
+    prefectures: [{ prefecture_code: "13" }],
+    prices: [{ year: 2025 }],
+  };
+  let fetchCalled = false;
+
+  const result = await calculations.loadDashboardData({
+    embedded,
+    fetchJson: async () => {
+      fetchCalled = true;
+      return {};
+    },
+  });
+
+  assert.equal(fetchCalled, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), embedded);
+});
