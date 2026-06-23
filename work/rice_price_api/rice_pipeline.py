@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal, TypedDict, cast
 
@@ -163,20 +165,20 @@ def require_optional_str(value: JsonValue, key: str) -> str | None:
 
 
 def require_int(value: JsonValue, key: str) -> int:
-    if not isinstance(value, int):
+    if not isinstance(value, int) or isinstance(value, bool):
         raise ValueError(f"{key} must be an integer.")
     return value
 
 
 def require_str_list(value: JsonValue, key: str) -> list[str]:
-    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
+    if not isinstance(value, list) or not value or not all(isinstance(item, str) and item for item in value):
         raise ValueError(f"{key} must be a non-empty string array.")
     return cast(list[str], value)
 
 
 def load_pipeline_config(path: Path = DEFAULT_PIPELINE_CONFIG_PATH) -> PipelineConfig:
     config = require_object(read_json(path), str(path))
-    return {
+    loaded: PipelineConfig = {
         "stats_data_id": require_str(config.get("stats_data_id"), "stats_data_id"),
         "target_item_codes": require_str_list(config.get("target_item_codes"), "target_item_codes"),
         "primary_item_codes": require_str_list(config.get("primary_item_codes"), "primary_item_codes"),
@@ -192,11 +194,41 @@ def load_pipeline_config(path: Path = DEFAULT_PIPELINE_CONFIG_PATH) -> PipelineC
             config.get("default_prefecture_code"), "default_prefecture_code"
         ),
     }
+    validate_pipeline_config(loaded)
+    return loaded
 
 
-DEFAULT_PIPELINE_CONFIG = load_pipeline_config()
-STATS_DATA_ID = DEFAULT_PIPELINE_CONFIG["stats_data_id"]
-SOURCE_URL = DEFAULT_PIPELINE_CONFIG["source_url"]
+def validate_pipeline_config(config: PipelineConfig) -> None:
+    errors: list[str] = []
+    if not config["stats_data_id"].strip():
+        errors.append("stats_data_id must be a non-empty string.")
+    if not config["target_item_codes"]:
+        errors.append("target_item_codes must not be empty.")
+    if config["api_limit"] <= 0:
+        errors.append("api_limit must be a positive integer.")
+    if not 1900 <= config["min_year"] <= 2100:
+        errors.append("min_year must be between 1900 and 2100.")
+    default_prefecture_code = config["default_prefecture_code"]
+    if default_prefecture_code is not None:
+        if not (len(default_prefecture_code) == 2 and default_prefecture_code.isdigit()):
+            errors.append("default_prefecture_code must be a two-digit prefecture code.")
+        elif default_prefecture_code not in {f"{number:02d}" for number in range(1, 48)}:
+            errors.append("default_prefecture_code must be between 01 and 47.")
+    if not config["raw_dir"].strip():
+        errors.append("raw_dir must be a non-empty string.")
+    if not config["public_dir"].strip():
+        errors.append("public_dir must be a non-empty string.")
+    if errors:
+        raise ValueError("; ".join(errors))
+
+
+@lru_cache(maxsize=1)
+def default_pipeline_config() -> PipelineConfig:
+    return load_pipeline_config(DEFAULT_PIPELINE_CONFIG_PATH)
+
+
+DEFAULT_STATS_DATA_ID = "0003420453"
+DEFAULT_SOURCE_URL = "https://www.e-stat.go.jp/dbview?sid=0003420453"
 
 
 def parse_prefecture(row: JsonObject) -> Prefecture:
@@ -310,11 +342,13 @@ def load_master_data() -> tuple[list[Prefecture], list[RepresentativeAreaHistory
     return prefectures, representative_area_history
 
 
-PREFECTURES, REPRESENTATIVE_AREA_HISTORY = load_master_data()
-PREFECTURE_BY_CODE: dict[str, Prefecture] = {p["prefecture_code"]: p for p in PREFECTURES}
+@lru_cache(maxsize=1)
+def default_master_data() -> tuple[list[Prefecture], list[RepresentativeAreaHistoryRow]]:
+    return load_master_data()
 
 
-def public_prefectures() -> list[PublicPrefecture]:
+def public_prefectures(prefectures: list[Prefecture] | None = None) -> list[PublicPrefecture]:
+    prefectures = prefectures or default_master_data()[0]
     return [
         {
             "prefecture_code": pref["prefecture_code"],
@@ -322,14 +356,20 @@ def public_prefectures() -> list[PublicPrefecture]:
             "capital_city": pref["capital_city"],
             "current_representative_area_code": pref["representative_area_code"],
         }
-        for pref in PREFECTURES
+        for pref in prefectures
     ]
 
 
-def public_representative_areas() -> list[PublicRepresentativeArea]:
+def public_representative_areas(
+    prefectures: list[Prefecture] | None = None,
+    representative_area_history: list[RepresentativeAreaHistoryRow] | None = None,
+) -> list[PublicRepresentativeArea]:
+    if prefectures is None or representative_area_history is None:
+        prefectures, representative_area_history = default_master_data()
+    prefecture_by_code = {pref["prefecture_code"]: pref for pref in prefectures}
     rows: list[PublicRepresentativeArea] = []
-    for row in REPRESENTATIVE_AREA_HISTORY:
-        pref = PREFECTURE_BY_CODE[row["prefecture_code"]]
+    for row in representative_area_history:
+        pref = prefecture_by_code[row["prefecture_code"]]
         rows.append(
             {
                 "prefecture_code": row["prefecture_code"],
@@ -343,13 +383,21 @@ def public_representative_areas() -> list[PublicRepresentativeArea]:
     return rows
 
 
-def prefecture_for_area_year(area_code: str, year: int) -> Prefecture | None:
-    for row in REPRESENTATIVE_AREA_HISTORY:
+def prefecture_for_area_year(
+    area_code: str,
+    year: int,
+    prefectures: list[Prefecture] | None = None,
+    representative_area_history: list[RepresentativeAreaHistoryRow] | None = None,
+) -> Prefecture | None:
+    if prefectures is None or representative_area_history is None:
+        prefectures, representative_area_history = default_master_data()
+    prefecture_by_code = {pref["prefecture_code"]: pref for pref in prefectures}
+    for row in representative_area_history:
         if row["area_code"] != area_code:
             continue
         valid_to = row["valid_to_year"]
         if row["valid_from_year"] <= year and (valid_to is None or year <= valid_to):
-            return PREFECTURE_BY_CODE[row["prefecture_code"]]
+            return prefecture_by_code[row["prefecture_code"]]
     return None
 
 
@@ -420,7 +468,7 @@ def table_name(meta: JsonObject) -> str:
 
 def stats_data_id(meta: JsonObject) -> str:
     table = object_value(object_value(object_value(meta, "GET_META_INFO"), "METADATA_INF"), "TABLE_INF")
-    return str(table.get("@id") or STATS_DATA_ID)
+    return str(table.get("@id") or DEFAULT_STATS_DATA_ID)
 
 
 def find_item_candidates(
@@ -430,7 +478,7 @@ def find_item_candidates(
     primary_item_codes: list[str] | None = None,
     dashboard_item_name_keywords: list[str] | None = None,
 ) -> dict[str, ItemValidation]:
-    config = DEFAULT_PIPELINE_CONFIG
+    config = default_pipeline_config()
     primary_item_code_set = set(primary_item_codes or config["primary_item_codes"])
     dashboard_keywords = dashboard_item_name_keywords or config["dashboard_item_name_keywords"]
     result: dict[str, ItemValidation] = {}
@@ -562,7 +610,7 @@ def build_public_payload(
     item_validation: dict[str, ItemValidation],
     rows: list[AnnualPriceRow],
     retrieved_at: str,
-    source_url: str = SOURCE_URL,
+    source_url: str = DEFAULT_SOURCE_URL,
     default_prefecture_code: str | None = None,
     min_year: int | None = None,
 ) -> PublicPayload:
@@ -615,17 +663,75 @@ def build_public_payload(
 
 def validate_public_payload(payload: PublicPayload) -> list[str]:
     errors: list[str] = []
+    manifest = payload["manifest"]
+    prices = payload["prices_annual"]
+    items = payload["items"]
+    prefectures = payload["prefectures"]
+    expected_files = {
+        "manifest": "/data/manifest.json",
+        "items": "/data/items.json",
+        "prefectures": "/data/prefectures.json",
+        "prices_annual": "/data/prices.annual.json",
+        "representative_areas": "/data/representative_areas.json",
+    }
+
+    if manifest["record_count"] != len(prices):
+        errors.append(f"manifest.record_count is {manifest['record_count']}, expected {len(prices)}")
+
+    years = [row["year"] for row in prices]
+    expected_year_range = {"start": min(years), "end": max(years)} if years else None
+    if manifest["year_range"] != expected_year_range:
+        errors.append(f"manifest.year_range is {manifest['year_range']}, expected {expected_year_range}")
+
+    item_codes = {item["item_code"] for item in items}
+    if set(manifest["target_items"]) != item_codes:
+        errors.append("manifest.target_items must match items.item_code values")
+
+    for key, expected in expected_files.items():
+        actual = manifest["files"].get(key)
+        if actual != expected:
+            errors.append(f"manifest.files.{key} is {actual!r}, expected {expected!r}")
+
+    prefecture_codes = {pref["prefecture_code"] for pref in prefectures}
+    if len(prefecture_codes) != 47:
+        errors.append(f"prefectures must contain 47 unique prefecture_code values, got {len(prefecture_codes)}")
+
     seen = set()
+    seen_prefectural_capitals = set()
+    year_range = manifest["year_range"]
     for row in payload["prices_annual"]:
         key = (row["year"], row["area_code"], row["item_code"])
         if key in seen:
             errors.append(f"duplicate price row: {key}")
         seen.add(key)
-        if row["price_yen"] is not None and not isinstance(row["price_yen"], (int, float)):
+        prefectural_key = (row["year"], row["item_code"], row["prefecture_code"])
+        if row["is_prefectural_capital"]:
+            if prefectural_key in seen_prefectural_capitals:
+                errors.append(f"duplicate prefectural-capital row: {prefectural_key}")
+            seen_prefectural_capitals.add(prefectural_key)
+        price = row["price_yen"]
+        if price is not None and (
+            not isinstance(price, (int, float)) or isinstance(price, bool) or not math.isfinite(price)
+        ):
             errors.append(f"price_yen is not numeric: {key}")
+        if isinstance(price, (int, float)) and not isinstance(price, bool) and not math.isfinite(price):
+            errors.append(f"price_yen is not finite: {key}")
+        if not row["unit"]:
+            errors.append(f"unit is empty: {key}")
+        if year_range is not None and not year_range["start"] <= row["year"] <= year_range["end"]:
+            errors.append(f"year is outside manifest.year_range: {key}")
+        if row["source_stats_data_id"] != manifest["stats_data_id"]:
+            errors.append(f"source_stats_data_id does not match manifest.stats_data_id: {key}")
+        prefecture_code = row["prefecture_code"]
+        if prefecture_code is not None and prefecture_code not in prefecture_codes:
+            errors.append(f"unknown prefecture_code: {prefecture_code}")
 
     included_items = {item["item_code"] for item in payload["items"] if item["include_in_dashboard"]}
     for item_code in sorted(included_items):
+        item_rows = [row for row in payload["prices_annual"] if row["item_code"] == item_code]
+        if not item_rows:
+            errors.append(f"include_in_dashboard item has no prices_annual rows: {item_code}")
+            continue
         years = {row["year"] for row in payload["prices_annual"] if row["item_code"] == item_code}
         for year in years:
             capitals = [
@@ -633,7 +739,7 @@ def validate_public_payload(payload: PublicPayload) -> list[str]:
                 for row in payload["prices_annual"]
                 if row["item_code"] == item_code and row["year"] == year and row["is_prefectural_capital"]
             ]
-            if len(capitals) not in {0, 47}:
+            if len(capitals) != 47:
                 errors.append(f"{item_code} {year} has {len(capitals)} prefectural-capital rows, expected 47")
     return errors
 

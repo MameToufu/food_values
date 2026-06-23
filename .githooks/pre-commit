@@ -1,2 +1,2 @@
 #!/bin/sh
-exec python3 scripts/check_quality.py
+exec python3 scripts/check_quality.py --fast --fail-fast

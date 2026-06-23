@@ -2,6 +2,8 @@
 
 このパイプラインは e-Stat の統計表 `0003420453` を取得し、品目コード `01001` と `01002` を検証したうえで、Cloudflare Pages で配信できる JSON を `outputs/rice-dashboard/data` に出力します。
 
+`config.example.json` の `primary_item_codes` は、対象品目のうち主要確認対象として扱う品目コードです。公開 JSON の `items[].is_primary_target` に反映され、対象品目の検証状況を区別するために使います。表示対象そのものは既存互換のため `dashboard_item_name_keywords` も併用していますが、キーワード判定には誤検出リスクがあります。
+
 ## 取得
 
 `.env.example` をプロジェクト直下の `.env` にコピーし、e-Stat のアプリ ID を設定してください。`.env` は Git 管理対象にしません。
@@ -16,6 +18,8 @@ E_STAT_APP_ID=your-estat-app-id
 python3 work/rice_price_api/fetch_estat.py
 ```
 
+`raw_dir` と `public_dir` が相対パスの場合、実行時のカレントディレクトリではなくリポジトリルート基準で解決します。別ディレクトリから実行しても、既定では `work/rice_price_api/data/raw` と `outputs/rice-dashboard/data` を使います。
+
 スクリプトは以下のファイルを出力します。
 
 - `work/rice_price_api/data/raw/meta_0003420453.json`
@@ -27,6 +31,8 @@ python3 work/rice_price_api/fetch_estat.py
 - `outputs/rice-dashboard/data/representative_areas.json`
 - `outputs/rice-dashboard/data/prices.annual.json`
 - サイズ確認用の gzip コピー
+
+公開 JSON を書き出す前に payload 検証を実行します。検証エラーがある場合、`outputs/rice-dashboard/data` は更新せず、`work/rice_price_api/data/raw/validation_errors.json` にエラーを残して終了します。成功時は一時ディレクトリへ JSON を生成してから公開ディレクトリへ反映します。
 
 ## 検証
 
@@ -42,9 +48,15 @@ Ruff の自動修正と format を実行してから、Pyright、シークレッ
 python3 scripts/check_quality.py --fix
 ```
 
+pre-commit と同じ軽量チェックは以下です。
+
+```bash
+python3 scripts/check_quality.py --fast
+```
+
 静的解析は Ruff と Pyright に集約しています。Bandit は Ruff の `S` ルールへ移行し、単独ツールとしては実行しません。
 
-初回のみ Git hooks を有効化してください。以後は通常の `git commit` 時に、標準品質チェックとコミットメッセージ形式チェックが自動実行されます。
+初回のみ Git hooks を有効化してください。以後は通常の `git commit` 時に、軽量品質チェックとコミットメッセージ形式チェックが自動実行されます。既存の `core.hooksPath` がある場合は上書きしないため、必要な場合だけ `--force` を付けます。
 
 ```bash
 python3 scripts/install_hooks.py
@@ -57,3 +69,13 @@ python3 scripts/install_hooks.py
 データ更新は `feature/<内容>` ブランチで実行し、生成された `outputs/rice-dashboard/data` 配下の公開データを含めてコミットします。`python3 scripts/check_quality.py` が成功した状態で Pull Request を作成し、CI 成功後に `main` へマージします。
 
 Cloudflare Pages は `main` を本番デプロイ元として扱うため、`main` へマージされた公開データが本番サイトへ反映されます。
+
+将来的な自動更新は、GitHub Actions の `workflow_dispatch` で手動実行できる workflow として設計します。`E_STAT_APP_ID` は GitHub Secrets から渡し、ログには出しません。実取得により公開データの値が変わるため、今回の変更では自動更新 workflow と PR 作成までは実装しません。
+
+## 公開データの意味
+
+`prices.annual.json` の価格は、都道府県全体平均ではなく都道府県代表地点価格です。ダッシュボード上の平均は 47 都道府県代表地点の単純平均であり、人口加重平均や全国統計値ではありません。`min_year=2002` により 2002 年以降を公開対象にしていますが、除外理由は現時点ではコード上から断定できません。
+
+## 今回対象外の表示関連タスク
+
+画面表示・レイアウト・DOM・CSS・アクセシビリティに影響する変更は今回実装しません。具体的には、画面上の文言変更、代表地点名の表示、グラフ・テーブル・カード文言の調整、`app.js` の描画ロジック分割、URL クエリ初期選択、HTML meta、favicon、CSP、Playwright E2E、JS/CSS/HTML lint、フロントエンド安全化は別作業として扱います。

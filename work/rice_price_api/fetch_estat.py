@@ -2,32 +2,72 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
+import tempfile
 import time
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from rice_pipeline import (
-    DEFAULT_PIPELINE_CONFIG_PATH,
-    JsonObject,
-    build_public_payload,
-    find_item_candidates,
-    load_pipeline_config,
-    normalize_stat_values,
-    now_utc_iso,
-    validate_public_payload,
-    write_json,
-    write_public_json,
-)
-from settings import SettingsError, load_settings
+try:
+    from .rice_pipeline import (
+        DEFAULT_PIPELINE_CONFIG_PATH,
+        JsonObject,
+        PublicPayload,
+        build_public_payload,
+        find_item_candidates,
+        load_pipeline_config,
+        normalize_stat_values,
+        now_utc_iso,
+        validate_public_payload,
+        write_json,
+        write_public_json,
+    )
+    from .settings import SettingsError, load_settings, project_root_from_here
+except ImportError:
+    from rice_pipeline import (  # type: ignore[no-redef]
+        DEFAULT_PIPELINE_CONFIG_PATH,
+        JsonObject,
+        PublicPayload,
+        build_public_payload,
+        find_item_candidates,
+        load_pipeline_config,
+        normalize_stat_values,
+        now_utc_iso,
+        validate_public_payload,
+        write_json,
+        write_public_json,
+    )
+    from settings import SettingsError, load_settings, project_root_from_here  # type: ignore[no-redef]
 
 API_BASE = "https://api.e-stat.go.jp/rest/3.0/app/json"
+LOGGER = logging.getLogger(__name__)
 
 
-def request_json(endpoint: str, params: Mapping[str, str | int], retries: int = 3) -> JsonObject:
+@dataclass(frozen=True)
+class PublishResult:
+    errors: list[str]
+    sizes: dict[str, int]
+    exit_code: int
+
+
+def resolve_project_path(path: str | Path, project_root: Path | None = None) -> Path:
+    candidate = Path(path)
+    if candidate.is_absolute():
+        return candidate
+    return (project_root or project_root_from_here()) / candidate
+
+
+def request_json(
+    endpoint: str,
+    params: Mapping[str, str | int],
+    retries: int = 3,
+    sleep_seconds: float = 1.5,
+) -> JsonObject:
     url = f"{API_BASE}/{endpoint}?{urlencode(params)}"
     last_error: Exception | None = None
     for attempt in range(retries):
@@ -41,7 +81,7 @@ def request_json(endpoint: str, params: Mapping[str, str | int], retries: int = 
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
             last_error = exc
             if attempt < retries - 1:
-                time.sleep(1.5 * (attempt + 1))
+                time.sleep(sleep_seconds * (attempt + 1))
     raise RuntimeError(f"API request failed: {endpoint}: {last_error}") from last_error
 
 
@@ -82,7 +122,7 @@ def fetch_all_stats_pages(
             "lang": "J",
             "statsDataId": stats_data_id,
             filter_param: item_code,
-            "metaGetFlg": "Y",
+            "metaGetFlg": "N",
             "explanationGetFlg": "N",
             "limit": str(limit),
         }
@@ -93,34 +133,54 @@ def fetch_all_stats_pages(
         payload = request_json("getStatsData", params)
         assert_api_success(payload, "GET_STATS_DATA")
         pages.append(payload)
+        LOGGER.info("Fetched stats page item=%s page=%s", item_code, len(pages))
         start_position = next_key(payload)
         if not start_position:
             return pages
 
 
+def publish_public_payload(raw_dir: Path, public_dir: Path, payload: PublicPayload) -> PublishResult:
+    errors = validate_public_payload(payload)
+    write_json(raw_dir / "validation_errors.json", errors)
+    if errors:
+        return PublishResult(errors=errors, sizes={}, exit_code=1)
+
+    public_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".public-json-", dir=public_dir.parent) as tmpdir:
+        tmp_path = Path(tmpdir)
+        sizes = write_public_json(tmp_path, payload, write_gzip=True)
+        write_json(tmp_path / "sizes.json", sizes)
+        for source in tmp_path.iterdir():
+            source.replace(public_dir / source.name)
+    return PublishResult(errors=[], sizes=sizes, exit_code=0)
+
+
 def run(args: argparse.Namespace) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
     try:
         settings = load_settings()
     except SettingsError as exc:
         print(str(exc), file=sys.stderr)
         return 2
     app_id = settings.e_stat_app_id
-    config = load_pipeline_config(Path(args.config))
+    project_root = project_root_from_here()
+    config_path = resolve_project_path(args.config, project_root)
+    config = load_pipeline_config(config_path)
 
     stats_data_id = args.stats_data_id or config["stats_data_id"]
     target_item_codes = args.items or config["target_item_codes"]
     primary_item_codes = args.primary_items or config["primary_item_codes"]
     dashboard_keywords = args.dashboard_keywords or config["dashboard_item_name_keywords"]
-    raw_dir = Path(args.raw_dir or config["raw_dir"])
-    public_dir = Path(args.public_dir or config["public_dir"])
+    raw_dir = resolve_project_path(args.raw_dir or config["raw_dir"], project_root)
+    public_dir = resolve_project_path(args.public_dir or config["public_dir"], project_root)
     source_url = args.source_url or config["source_url"]
     api_limit = args.limit if args.limit is not None else config["api_limit"]
     min_year = args.min_year if args.min_year is not None else config["min_year"]
     default_prefecture_code = args.default_prefecture_code or config["default_prefecture_code"]
 
     raw_dir.mkdir(parents=True, exist_ok=True)
-    public_dir.mkdir(parents=True, exist_ok=True)
     retrieved_at = now_utc_iso()
+    LOGGER.info("Fetching e-Stat metadata stats_data_id=%s", stats_data_id)
 
     meta = request_json(
         "getMetaInfo",
@@ -145,6 +205,7 @@ def run(args: argparse.Namespace) -> int:
     all_pages: list[JsonObject] = []
     for item_code, validation in item_validation.items():
         if validation["status"] != "found":
+            LOGGER.info("Skipping missing item item=%s", item_code)
             continue
         filter_param = validation["filter_param"]
         if filter_param is None:
@@ -160,8 +221,10 @@ def run(args: argparse.Namespace) -> int:
         for index, page in enumerate(pages, start=1):
             write_json(raw_dir / f"stats_{stats_data_id}_{item_code}_page{index:03d}.json", page)
         all_pages.extend(pages)
+        LOGGER.info("Fetched item item=%s pages=%s", item_code, len(pages))
 
     rows = normalize_stat_values(meta, all_pages)
+    LOGGER.info("Normalized rows=%s", len(rows))
     payload = build_public_payload(
         meta=meta,
         item_validation=item_validation,
@@ -171,19 +234,16 @@ def run(args: argparse.Namespace) -> int:
         default_prefecture_code=default_prefecture_code,
         min_year=min_year,
     )
-    errors = validate_public_payload(payload)
-    write_json(raw_dir / "validation_errors.json", errors)
-    sizes = write_public_json(public_dir, payload, write_gzip=True)
-    write_json(public_dir / "sizes.json", sizes)
+    publish_result = publish_public_payload(raw_dir, public_dir, payload)
 
-    if errors:
+    if publish_result.errors:
         print("Validation completed with warnings/errors:")
-        for error in errors:
+        for error in publish_result.errors:
             print(f"- {error}")
-        return 1
+        return publish_result.exit_code
 
     print(f"Wrote public JSON to {public_dir}")
-    for name, size in sizes.items():
+    for name, size in publish_result.sizes.items():
         print(f"{name}: {size} bytes")
     return 0
 

@@ -37,6 +37,23 @@ class SettingsTests(unittest.TestCase):
 
         self.assertEqual(settings.e_stat_app_id, "env-app-id")
 
+    def test_load_settings_rejects_placeholder_values(self):
+        with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {}, clear=True):
+            Path(tmpdir, ".env").write_text("E_STAT_APP_ID=your-estat-app-id\n", encoding="utf-8")
+
+            with self.assertRaises(SettingsError) as ctx:
+                load_settings(project_root=Path(tmpdir))
+
+        self.assertIn("placeholder", str(ctx.exception))
+
+    def test_load_settings_rejects_blank_environment_value(self):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(os.environ, {"E_STAT_APP_ID": "   "}, clear=True),
+            self.assertRaises(SettingsError),
+        ):
+            load_settings(project_root=Path(tmpdir))
+
 
 if __name__ == "__main__":
     unittest.main()

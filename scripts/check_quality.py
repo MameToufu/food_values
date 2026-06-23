@@ -8,19 +8,24 @@ from pathlib import Path
 
 Command = tuple[str, ...]
 Check = tuple[str, Command]
+RUFF_VERSION = "0.15.18"
+PYRIGHT_VERSION = "1.1.403"
 
 
 def project_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def checks(*, fix: bool) -> tuple[Check, ...]:
-    ruff_lint: Command = ("uvx", "ruff", "check", ".", "--fix") if fix else ("uvx", "ruff", "check", ".")
-    ruff_format: Command = ("uvx", "ruff", "format", ".") if fix else ("uvx", "ruff", "format", "--check", ".")
-    return (
+def checks(*, fix: bool, fast: bool = False) -> tuple[Check, ...]:
+    ruff_command = f"ruff=={RUFF_VERSION}"
+    pyright_command = f"pyright=={PYRIGHT_VERSION}"
+    ruff_lint: Command = ("uvx", ruff_command, "check", ".", "--fix") if fix else ("uvx", ruff_command, "check", ".")
+    ruff_format: Command = (
+        ("uvx", ruff_command, "format", ".") if fix else ("uvx", ruff_command, "format", "--check", ".")
+    )
+    base_checks: tuple[Check, ...] = (
         ("Ruff lint", ruff_lint),
         ("Ruff format", ruff_format),
-        ("Pyright", ("uvx", "pyright")),
         ("Secret check", (sys.executable, "scripts/check_secrets.py")),
         (
             "Unit tests",
@@ -34,6 +39,14 @@ def checks(*, fix: bool) -> tuple[Check, ...]:
                 "-v",
             ),
         ),
+    )
+    if fast:
+        return base_checks
+    return (
+        base_checks[0],
+        base_checks[1],
+        ("Pyright", ("uvx", pyright_command)),
+        *base_checks[2:],
         ("Dashboard JS tests", ("node", "--test", "outputs/rice-dashboard/app.test.js")),
     )
 
@@ -49,15 +62,26 @@ def run_check(name: str, command: Command) -> int:
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run project quality checks.")
     parser.add_argument("--fix", action="store_true", help="Run Ruff auto-fixes and format before verification.")
+    parser.add_argument("--fast", action="store_true", help="Skip heavier checks intended for CI/full verification.")
+    parser.add_argument("--fail-fast", action="store_true", help="Stop at the first failed check.")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    for name, command in checks(fix=args.fix):
+    failures: list[str] = []
+    for name, command in checks(fix=args.fix, fast=args.fast):
         exit_code = run_check(name, command)
         if exit_code != 0:
-            return exit_code
+            failures.append(name)
+            if args.fail_fast:
+                return exit_code
+
+    if failures:
+        print("失敗した品質チェック:", file=sys.stderr)
+        for name in failures:
+            print(f"- {name}", file=sys.stderr)
+        return 1
 
     print("すべての品質チェックが成功しました。")
     return 0

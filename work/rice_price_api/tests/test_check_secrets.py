@@ -23,6 +23,39 @@ class CheckSecretsTests(unittest.TestCase):
 
         self.assertTrue(any("E_STAT_APP_ID に実値らしい代入" in issue for issue in issues))
 
+    def test_real_looking_app_id_query_parameter_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            sample = root / "docs.md"
+            sample.write_text("https://api.e-stat.go.jp/rest?appId=real-looking-secret\n", encoding="utf-8")
+
+            issues = find_secret_issues(root, files=["docs.md"])
+
+        self.assertTrue(any("appId クエリに実値らしい値" in issue for issue in issues))
+
+    def test_real_looking_yaml_style_e_stat_app_id_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            sample = root / "workflow.yml"
+            sample.write_text("E_STAT_APP_ID: real-looking-secret\n", encoding="utf-8")
+
+            issues = find_secret_issues(root, files=["workflow.yml"])
+
+        self.assertTrue(any("E_STAT_APP_ID に実値らしい代入" in issue for issue in issues))
+
+    def test_env_example_placeholders_are_allowed(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            sample = root / ".env.example"
+            sample.write_text(
+                "E_STAT_APP_ID=your-estat-app-id\nAPI_URL=https://example.test?appId=your-app-id\n",
+                encoding="utf-8",
+            )
+
+            issues = find_secret_issues(root, files=[".env.example"])
+
+        self.assertEqual(issues, [])
+
     def test_direct_environment_access_outside_settings_is_reported(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

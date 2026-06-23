@@ -1,10 +1,16 @@
 import json
+import math
+import tempfile
 import unittest
+from copy import deepcopy
+from pathlib import Path
+from typing import cast
 
 from work.rice_price_api.rice_pipeline import (
     DEFAULT_PIPELINE_CONFIG_PATH,
     AnnualPriceRow,
     JsonObject,
+    PublicPayload,
     build_public_payload,
     find_item_candidates,
     get_code_name,
@@ -112,6 +118,30 @@ class RicePipelineTests(unittest.TestCase):
         self.assertEqual(config["api_limit"], 100000)
         self.assertEqual(config["default_prefecture_code"], "13")
         self.assertEqual(config["min_year"], 2002)
+
+    def test_load_pipeline_config_rejects_invalid_values(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "config.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "stats_data_id": "",
+                        "target_item_codes": [],
+                        "primary_item_codes": ["01001"],
+                        "dashboard_item_name_keywords": ["米"],
+                        "raw_dir": "",
+                        "public_dir": "outputs/rice-dashboard/data",
+                        "source_url": "https://example.test",
+                        "api_limit": 0,
+                        "min_year": 1800,
+                        "default_prefecture_code": "999",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "stats_data_id"):
+                load_pipeline_config(path)
 
     def test_master_data_is_valid_and_externalized(self):
         prefectures, representative_area_history = load_master_data()
@@ -365,6 +395,77 @@ class RicePipelineTests(unittest.TestCase):
             for i in range(47)
         ]
         payload = build_public_payload(META_FIXTURE, item_validation, rows, "2026-06-22T12:00:00Z")
+
+        self.assertEqual(validate_public_payload(payload), [])
+
+    def test_validate_public_payload_reports_manifest_and_row_contract_errors(self):
+        item_validation = find_item_candidates(META_FIXTURE, ["1001"])
+        rows: list[AnnualPriceRow] = [
+            {
+                "source_stats_data_id": "0003420453",
+                "source_table_name": "小売物価統計調査",
+                "item_code": "1001",
+                "item_name": "うるち米",
+                "year": 2025,
+                "area_code": f"area{i:02d}",
+                "area_name": f"area{i:02d}",
+                "prefecture_code": f"{i + 1:02d}",
+                "prefecture_name": f"prefecture{i + 1:02d}",
+                "period_type": "annual_average",
+                "price_yen": 1000 + i,
+                "unit": "円",
+                "is_prefectural_capital": True,
+            }
+            for i in range(47)
+        ]
+        payload = build_public_payload(META_FIXTURE, item_validation, rows, "2026-06-22T12:00:00Z")
+        broken = deepcopy(payload)
+        broken["manifest"]["record_count"] = 46
+        broken["manifest"]["year_range"] = {"start": 2024, "end": 2025}
+        broken["manifest"]["target_items"] = ["9999"]
+        broken["manifest"]["files"]["items"] = "/data/items-v2.json"
+        broken["prices_annual"][0]["source_stats_data_id"] = "other"
+        broken["prices_annual"][0]["unit"] = ""
+        broken["prices_annual"][1]["year"] = 2026
+        broken["prices_annual"][2]["prefecture_code"] = "99"
+        broken["prices_annual"][3]["price_yen"] = math.nan
+        broken["prices_annual"].append(deepcopy(broken["prices_annual"][4]))
+
+        errors = validate_public_payload(broken)
+
+        self.assertTrue(any("manifest.record_count" in error for error in errors))
+        self.assertTrue(any("manifest.year_range" in error for error in errors))
+        self.assertTrue(any("manifest.target_items" in error for error in errors))
+        self.assertTrue(any("manifest.files.items" in error for error in errors))
+        self.assertTrue(any("source_stats_data_id" in error for error in errors))
+        self.assertTrue(any("unit is empty" in error for error in errors))
+        self.assertTrue(any("year is outside manifest.year_range" in error for error in errors))
+        self.assertTrue(any("unknown prefecture_code" in error for error in errors))
+        self.assertTrue(any("price_yen is not finite" in error for error in errors))
+        self.assertTrue(any("duplicate prefectural-capital row" in error for error in errors))
+
+    def test_validate_public_payload_requires_dashboard_items_to_have_data(self):
+        item_validation = find_item_candidates(META_FIXTURE, ["1001"])
+        payload = build_public_payload(META_FIXTURE, item_validation, [], "2026-06-22T12:00:00Z")
+
+        errors = validate_public_payload(payload)
+
+        self.assertTrue(any("include_in_dashboard item has no prices_annual rows" in error for error in errors))
+
+    def test_public_json_files_match_manifest_contract(self):
+        data_dir = Path(__file__).resolve().parents[3] / "outputs" / "rice-dashboard" / "data"
+        payload = cast(
+            PublicPayload,
+            {
+                "manifest": json.loads((data_dir / "manifest.json").read_text(encoding="utf-8")),
+                "items": json.loads((data_dir / "items.json").read_text(encoding="utf-8")),
+                "prefectures": json.loads((data_dir / "prefectures.json").read_text(encoding="utf-8")),
+                "representative_areas": json.loads(
+                    (data_dir / "representative_areas.json").read_text(encoding="utf-8")
+                ),
+                "prices_annual": json.loads((data_dir / "prices.annual.json").read_text(encoding="utf-8")),
+            },
+        )
 
         self.assertEqual(validate_public_payload(payload), [])
 

@@ -23,6 +23,8 @@ CONTENT_SCAN_EXEMPT_FILES = {
     "work/rice_price_api/tests/test_check_secrets.py",
 }
 APP_ID_ASSIGNMENT_RE = re.compile(r"\b(?:export\s+)?E_STAT_APP_ID\s*=\s*([\"']?)([^\"'\s#]+)\1")
+APP_ID_YAML_RE = re.compile(r"\bE_STAT_APP_ID\s*:\s*([\"']?)([^\"'\s#]+)\1")
+APP_ID_QUERY_RE = re.compile(r"[?&]appId=([^&#\s]+)", re.IGNORECASE)
 PLACEHOLDER_VALUES = {
     "",
     "your-app-id",
@@ -35,6 +37,8 @@ PLACEHOLDER_VALUES = {
     "file-app-id",
     "test",
     "test-app-id",
+    "<your-app-id>",
+    "<your-estat-app-id>",
 }
 
 
@@ -98,6 +102,18 @@ def find_secret_issues(project_root: Path, files: list[str] | None = None) -> li
             value = match.group(2)
             if not is_placeholder(value):
                 issues.append(f"{relative_path}: E_STAT_APP_ID に実値らしい代入があります。")
+                break
+
+        for match in APP_ID_YAML_RE.finditer(text):
+            value = match.group(2)
+            if not is_placeholder(value):
+                issues.append(f"{relative_path}: E_STAT_APP_ID に実値らしい代入があります。")
+                break
+
+        for match in APP_ID_QUERY_RE.finditer(text):
+            value = match.group(1)
+            if not is_placeholder(value):
+                issues.append(f"{relative_path}: appId クエリに実値らしい値があります。")
                 break
 
     return issues

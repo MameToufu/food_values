@@ -29,7 +29,7 @@ outputs/rice-dashboard/      公開対象の静的ダッシュボード
 outputs/rice-dashboard/data/ 公開用に整形済みの JSON データ
 work/rice_price_api/         e-Stat 取得・整形パイプライン
 scripts/                     品質チェック、Git hooks、シークレット検査
-docs/                        設計メモ、レビュー資料、補助ドキュメント
+docs/                        ローカル管理の設計メモ、レビュー資料
 ```
 
 ## 必要なもの
@@ -72,6 +72,26 @@ python3 work/rice_price_api/fetch_estat.py
 
 生成物は `outputs/rice-dashboard/data` に出力されます。取得元や収録範囲などのメタデータは `outputs/rice-dashboard/data/manifest.json` に含まれます。
 
+`E_STAT_APP_ID` が環境にない場合、e-Stat API からの実取得は実行できません。ローカル確認では既存の公開 JSON、fixture、単体テスト、schema 検証を使ってください。取得スクリプトは payload 検証に失敗した場合、公開ディレクトリを更新せず、raw データ側の `validation_errors.json` に理由を出力します。
+
+## 公開データの注意点
+
+公開 JSON の価格は、都道府県全体の平均ではなく、年ごとの都道府県代表地点の小売価格です。ダッシュボード上の平均値は、47 都道府県代表地点の単純平均として扱うべきで、人口加重平均や e-Stat 上の全国統計値ではありません。
+
+公開 JSON は次のファイルで構成します。
+
+- `manifest.json`: schema version、取得日時、生成日時、統計表 ID、年範囲、件数、関連ファイル一覧
+- `items.json`: 対象品目、品目名、検証状況、主要確認対象、ダッシュボード表示対象
+- `prefectures.json`: 都道府県コード、都道府県名、県庁所在地、現在の代表地点コード
+- `representative_areas.json`: 年ごとの代表地点履歴
+- `prices.annual.json`: 年平均価格の明細。品目、地域、都道府県、年、価格、単位、代表地点判定を保持
+
+欠損価格は `price_yen: null` で表し、単位は各価格行の `unit` に保持します。`min_year=2002` により、公開ダッシュボードの表示対象は 2002 年以降です。現時点では除外理由はコード上で明文化されていないため、仕様上の事実として扱います。
+
+公開 JSON には e-Stat API キーを含めません。データを再利用する場合は、コードライセンスとは別に e-Stat 由来データの利用条件を確認してください。
+
+`docs/` はローカル管理の設計資料置き場として扱い、原則 Git 管理・公開対象にしません。公開が必要な説明は、この README と各サブディレクトリの README に集約します。
+
 ## 静的ホスティングへのデプロイ
 
 `outputs/rice-dashboard` を公開ディレクトリとして指定してください。ビルドコマンドは不要です。
@@ -91,10 +111,16 @@ Cloudflare Pages の設定例:
 python3 scripts/check_quality.py
 ```
 
-このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、ダッシュボード JavaScript テストが含まれます。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
+このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、ダッシュボード JavaScript テストが含まれます。Ruff と Pyright は `scripts/check_quality.py` 内でバージョンを固定しています。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
 
 ```bash
 python3 scripts/check_quality.py --fix
+```
+
+pre-commit と同じ軽量チェックだけを実行する場合は、次を使います。
+
+```bash
+python3 scripts/check_quality.py --fast
 ```
 
 通常の変更は作業ブランチで行い、`python3 scripts/check_quality.py` が成功した状態で Pull Request を作成してください。

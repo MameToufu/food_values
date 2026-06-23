@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import stat
 import subprocess
 import sys
@@ -20,7 +21,26 @@ def make_executable(path: Path) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def main() -> int:
+def current_hooks_path(root: Path) -> str | None:
+    result = subprocess.run(
+        ("git", "config", "--get", "core.hooksPath"),  # noqa: S607
+        cwd=root,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    value = result.stdout.strip()
+    return value or None
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Install repository Git hooks.")
+    parser.add_argument("--force", action="store_true", help="Overwrite an existing core.hooksPath setting.")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
     root = project_root()
     missing_hooks = [str(path) for path in HOOKS if not (root / path).exists()]
     if missing_hooks:
@@ -31,6 +51,14 @@ def main() -> int:
 
     for hook in HOOKS:
         make_executable(root / hook)
+
+    existing_hooks_path = current_hooks_path(root)
+    if existing_hooks_path and existing_hooks_path != ".githooks" and not args.force:
+        print(
+            f"既存の core.hooksPath={existing_hooks_path} を上書きしません。必要なら --force を付けてください。",
+            file=sys.stderr,
+        )
+        return 2
 
     subprocess.run(
         ("git", "config", "core.hooksPath", ".githooks"),  # noqa: S607
