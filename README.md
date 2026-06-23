@@ -1,58 +1,122 @@
 # 米価格ダッシュボード
 
-e-Stat の小売物価統計調査から米関連品目の年平均価格を取得し、Cloudflare Pages で配信する静的ダッシュボードです。公開サイトは `outputs/rice-dashboard` 配下の HTML、CSS、JavaScript、JSON だけを読み込み、e-Stat API キーはブラウザへ公開しません。
+e-Stat の小売物価統計調査から米関連品目の年平均価格を取得し、都道府県代表地点や都市別の価格推移を確認できる静的ダッシュボードです。
 
-## ローカルプレビュー
+公開アプリは `outputs/rice-dashboard` 配下の HTML、CSS、JavaScript、JSON だけで動作します。データ取得時に使う e-Stat API キーは公開ファイルへ含めません。
+
+## 特長
+
+- e-Stat の統計表 `0003420453` から米関連品目の年平均価格を整形
+- 「コシヒカリ」と「コシヒカリ以外」の品目を表示対象として収録
+- 都道府県代表地点の推移、都市別データ、公開用 JSON を静的ファイルとして配信
+- Cloudflare Pages、GitHub Pages などの静的ホスティングで運用可能
+- Python の取得・整形パイプラインと、ブラウザだけで動くフロントエンドを分離
+
+## デモ
+
+公開デモ URL は未設定です。ローカルでは次のコマンドで同じ静的ファイルを確認できます。
 
 ```bash
 python3 -m http.server 8787 --directory outputs/rice-dashboard
 ```
 
-`http://localhost:8787` を開いて表示を確認します。
+ブラウザで `http://localhost:8787` を開いてください。
 
-## データ更新
+## リポジトリ構成
 
-`.env.example` を `.env` にコピーし、`E_STAT_APP_ID` を設定してから取得スクリプトを実行します。
-
-```bash
-python3 work/rice_price_api/fetch_estat.py
+```text
+outputs/rice-dashboard/      公開対象の静的ダッシュボード
+outputs/rice-dashboard/data/ 公開用に整形済みの JSON データ
+work/rice_price_api/         e-Stat 取得・整形パイプライン
+scripts/                     品質チェック、Git hooks、シークレット検査
+docs/                        設計メモ、レビュー資料、補助ドキュメント
 ```
 
-生成された公開データは `outputs/rice-dashboard/data` に出力されます。`.env` と raw データは Git 管理対象外です。
+## 必要なもの
 
-## 品質チェック
+- Python 3.12 以上
+- e-Stat API のアプリケーション ID
 
-標準の完了チェックは次のコマンドに集約しています。
+静的ダッシュボードを閲覧するだけなら e-Stat API のアプリケーション ID は不要です。データを更新する場合だけ必要です。
+
+## セットアップ
+
+リポジトリを取得します。
 
 ```bash
-python3 scripts/check_quality.py
+git clone <repository-url>
+cd food_values
 ```
 
-このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、ダッシュボード JavaScript テストを含めます。Ruff の自動修正と format を実行する場合は以下を使います。
-
-```bash
-python3 scripts/check_quality.py --fix
-```
-
-初回のみ Git hooks を有効化してください。
+必要に応じて Git hooks を有効化します。
 
 ```bash
 python3 scripts/install_hooks.py
 ```
 
-## GitHub Flow
+データ更新を行う場合は `.env.example` を `.env` にコピーし、`E_STAT_APP_ID` を設定してください。
 
-`main` を常に本番相当のブランチとして扱います。通常の変更は `feature/<内容>` ブランチで作成し、`python3 scripts/check_quality.py` が成功した状態で Pull Request を作成します。
+```bash
+cp .env.example .env
+```
 
-Pull Request では CI の成功を確認してから `main` にマージします。`main` への直接コミットは緊急時を除いて避けます。
+`.env` は Git 管理対象外です。実際のアプリケーション ID をコミットしないでください。
 
-## Cloudflare Pages
+## データ更新
 
-Cloudflare Pages は GitHub リポジトリ連携で運用します。
+次のコマンドで e-Stat からデータを取得し、公開用 JSON を生成します。
+
+```bash
+python3 work/rice_price_api/fetch_estat.py
+```
+
+生成物は `outputs/rice-dashboard/data` に出力されます。取得元や収録範囲などのメタデータは `outputs/rice-dashboard/data/manifest.json` に含まれます。
+
+## 静的ホスティングへのデプロイ
+
+`outputs/rice-dashboard` を公開ディレクトリとして指定してください。ビルドコマンドは不要です。
+
+Cloudflare Pages の設定例:
 
 - Production branch: `main`
 - Build command: なし
 - Build output directory: `outputs/rice-dashboard`
 - Root directory: repository root
 
-`main` への push は本番デプロイ、`feature/*` ブランチや Pull Request は preview deploy の確認に使います。
+## 開発
+
+標準の品質チェックは次のコマンドに集約しています。
+
+```bash
+python3 scripts/check_quality.py
+```
+
+このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、ダッシュボード JavaScript テストが含まれます。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
+
+```bash
+python3 scripts/check_quality.py --fix
+```
+
+通常の変更は作業ブランチで行い、`python3 scripts/check_quality.py` が成功した状態で Pull Request を作成してください。
+
+## データソース
+
+このプロジェクトは e-Stat の小売物価統計調査をもとに、公開ダッシュボード向けの派生データを生成します。
+
+- 統計表 ID: `0003420453`
+- 対象品目: `01001`, `01002`
+- 公開データ: `outputs/rice-dashboard/data/*.json`
+
+データを再利用する場合は、生成済み JSON の `manifest.json` と e-Stat 側の利用条件を確認してください。
+
+## 貢献
+
+Issue や Pull Request を歓迎します。変更を送る前に、少なくとも次を確認してください。
+
+1. `python3 scripts/check_quality.py` が成功している
+2. API キーやローカルの `.env` を含めていない
+3. 公開用データを変更した場合は、取得元や生成日時が `manifest.json` に反映されている
+
+## ライセンス
+
+このプロジェクトのコードはパブリックドメイン相当の The Unlicense で公開します。詳細は [LICENSE](LICENSE) を参照してください。
