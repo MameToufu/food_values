@@ -14,6 +14,7 @@ import { DataTable } from './DataTable';
 import { KpiCard } from './KpiCard';
 import { PrefectureRankingChart } from './PrefectureRankingChart';
 import { PriceTrendChart } from './PriceTrendChart';
+import { safeEstatSourceUrl } from '../lib/sourceUrl';
 
 export function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -71,6 +72,7 @@ export function Dashboard() {
 
   const itemsOptions = dashboardItems(data.items);
   const yearsOptions = availableYears(data);
+  const sourceUrl = safeEstatSourceUrl(data.manifest.source_url);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
@@ -85,9 +87,13 @@ export function Dashboard() {
         <div className="flex gap-4 mt-2 sm:mt-0">
           <div className="flex flex-col sm:items-end">
             <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Data Source</span>
-            <a href={data.manifest.source_url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline transition-colors">
-              e-Stat 公式サイト
-            </a>
+            {sourceUrl ? (
+              <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline transition-colors">
+                e-Stat 公式サイト
+              </a>
+            ) : (
+              <span className="text-xs text-slate-500">e-Stat 公式サイト</span>
+            )}
           </div>
         </div>
       </header>

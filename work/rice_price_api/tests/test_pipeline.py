@@ -148,7 +148,7 @@ class RicePipelineTests(unittest.TestCase):
                         "dashboard_item_name_keywords": ["米"],
                         "raw_dir": "",
                         "public_dir": "outputs/rice-dashboard/data",
-                        "source_url": "https://example.test",
+                        "source_url": "https://www.e-stat.go.jp/dbview?sid=0003420453",
                         "api_limit": 0,
                         "min_year": 1800,
                         "default_prefecture_code": "999",

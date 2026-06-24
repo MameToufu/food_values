@@ -167,7 +167,7 @@ PUBLIC_DATA_SCHEMA: dict[str, object] = json.loads(r"""{
         },
         "source_url": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^https://www\\.e-stat\\.go\\.jp/.*"
         },
         "default_prefecture_code": {
           "anyOf": [

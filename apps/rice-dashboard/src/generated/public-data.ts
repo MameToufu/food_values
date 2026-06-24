@@ -163,7 +163,7 @@ export const publicDataSchema = {
         },
         "source_url": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^https://www\\.e-stat\\.go\\.jp/.*"
         },
         "default_prefecture_code": {
           "anyOf": [

@@ -92,3 +92,15 @@ test("fetchDashboardData rejects malformed public JSON before rendering", async 
 
   await assert.rejects(fetchDashboardData, /manifest\.year_range\.start/);
 });
+
+test("fetchDashboardData rejects non-e-Stat source URLs", async () => {
+  installFetchResponses([
+    { ...validManifest, source_url: "https://example.com/dbview?sid=0003420453" },
+    validItems,
+    validPrefectures,
+    validRepresentativeAreas,
+    [],
+  ]);
+
+  await assert.rejects(fetchDashboardData, /manifest\.source_url/);
+});
