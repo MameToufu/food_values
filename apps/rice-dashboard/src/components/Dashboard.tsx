@@ -247,7 +247,7 @@ export function Dashboard() {
               <PrefectureRankingChart data={calculatedData.ranking} averagePrice={calculatedData.nationalAvg} />
             </div>
             <div className="lg:col-span-5">
-              <PriceTrendChart data={calculatedData.trendData} prefName={calculatedData.prefName} selectedYear={selectedYear} />
+              <PriceTrendChart data={calculatedData.trendData} prefName={calculatedData.prefName} />
             </div>
           </section>
 

@@ -78,4 +78,4 @@ Cloudflare Pages は `main` を本番デプロイ元として扱うため、`mai
 
 ## フロントエンド
 
-画面表示は `apps/rice-dashboard` の React/Vite フロントエンドで実装します。公開データの正本は引き続き `outputs/rice-dashboard/data` で、React アプリは `/data/*.json` を読み込みます。フロントエンドの型チェック、単体テスト、ビルドは `python3 scripts/check_quality.py` の標準チェックに含めます。
+画面表示は `apps/rice-dashboard` の React/Vite フロントエンドで実装します。公開データの正本は引き続き `outputs/rice-dashboard/data` で、React アプリは `/data/*.json` を読み込みます。フロントエンドの ESLint、TypeScript 型チェック、単体テスト、ビルド、Playwright smoke test は `python3 scripts/check_quality.py` の標準チェックに含めます。

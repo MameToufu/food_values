@@ -10,16 +10,26 @@ interface TrendData {
 interface PriceTrendChartProps {
   data: TrendData[];
   prefName: string;
-  selectedYear: number;
 }
 
-export function PriceTrendChart({ data, prefName, selectedYear }: PriceTrendChartProps) {
-  const renderCustomLabel = (props: any, isPref: boolean) => {
+interface TrendLabelProps {
+  x?: unknown;
+  y?: unknown;
+  value?: unknown;
+  index?: number;
+}
+
+export function PriceTrendChart({ data, prefName }: PriceTrendChartProps) {
+  const renderCustomLabel = (props: TrendLabelProps, isPref: boolean) => {
     const { x, y, value, index } = props;
-    if (value === null || value === undefined) return null;
+    if (value === null || value === undefined || index === undefined || x === undefined || y === undefined) return null;
 
     const currentData = data[index];
     if (!currentData) return null;
+    const numericValue = Number(value);
+    const numericX = Number(x);
+    const numericY = Number(y);
+    if (!Number.isFinite(numericValue) || !Number.isFinite(numericX) || !Number.isFinite(numericY)) return null;
 
     const prefPrice = currentData.prefPrice ?? 0;
     const avgPrice = currentData.avgPrice ?? 0;
@@ -44,8 +54,8 @@ export function PriceTrendChart({ data, prefName, selectedYear }: PriceTrendChar
     }
 
     return (
-      <text x={x} y={y} dx={dx} dy={dy} fill={fill} fontSize={10} fontWeight="bold" textAnchor={textAnchor}>
-        {Math.round(value).toLocaleString()}
+      <text x={numericX} y={numericY} dx={dx} dy={dy} fill={fill} fontSize={10} fontWeight="bold" textAnchor={textAnchor}>
+        {Math.round(numericValue).toLocaleString()}
       </text>
     );
   };
@@ -73,9 +83,9 @@ export function PriceTrendChart({ data, prefName, selectedYear }: PriceTrendChar
               width={50}
             />
             <Tooltip 
-              formatter={(value: number, name: string) => [
-                formatPrice(value), 
-                name === 'prefPrice' ? prefName : '全国平均'
+              formatter={(value, name) => [
+                formatPrice(Number(value)),
+                String(name) === 'prefPrice' ? prefName : '全国平均'
               ]}
               labelFormatter={(label) => `${label}年`}
               contentStyle={{ borderRadius: '6px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgb(0 0 0 / 0.05)', padding: '8px 12px' }}

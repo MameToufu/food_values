@@ -36,8 +36,13 @@ npm run build
 
 ```bash
 npm run lint
+npm run typecheck
 npm test
+npm run build
+npm run test:e2e
 ```
+
+`lint` は ESLint、`typecheck` は TypeScript の `tsc --noEmit` です。`test:e2e` はビルド済みの `outputs/rice-dashboard` を Vite preview で配信し、Playwright で主要操作を確認します。初回や CI では事前に `npx playwright install chromium` が必要です。
 
 リポジトリ全体の標準チェックはルートで次を実行します。
 

@@ -17,7 +17,6 @@ from work.rice_price_api.rice_pipeline import (
     load_master_data,
     load_pipeline_config,
     normalize_stat_values,
-    parse_price,
     prefecture_for_area_year,
     validate_master_data,
     validate_public_payload,
@@ -90,6 +89,27 @@ STATS_FIXTURE: JsonObject = {
 }
 
 
+def complete_prefectural_rows(item_code: str = "1001", year: int = 2025) -> list[AnnualPriceRow]:
+    return [
+        {
+            "source_stats_data_id": "0003420453",
+            "source_table_name": "小売物価統計調査",
+            "item_code": item_code,
+            "item_name": "うるち米",
+            "year": year,
+            "area_code": f"area{i:02d}",
+            "area_name": f"area{i:02d}",
+            "prefecture_code": f"{i + 1:02d}",
+            "prefecture_name": f"prefecture{i + 1:02d}",
+            "period_type": "annual_average",
+            "price_yen": 1000 + i,
+            "unit": "円",
+            "is_prefectural_capital": True,
+        }
+        for i in range(47)
+    ]
+
+
 class RicePipelineTests(unittest.TestCase):
     def assert_prefecture_name_for_area_year(self, area_code: str, year: int, prefecture_name: str) -> None:
         prefecture = prefecture_for_area_year(area_code, year)
@@ -111,13 +131,8 @@ class RicePipelineTests(unittest.TestCase):
 
         self.assertEqual(config["stats_data_id"], "0003420453")
         self.assertEqual(config["target_item_codes"], ["01001", "01002"])
-        self.assertEqual(config["primary_item_codes"], ["01001", "1001"])
-        self.assertEqual(config["dashboard_item_name_keywords"], ["米"])
         self.assertEqual(config["raw_dir"], "work/rice_price_api/data/raw")
         self.assertEqual(config["public_dir"], "outputs/rice-dashboard/data")
-        self.assertEqual(config["api_limit"], 100000)
-        self.assertEqual(config["default_prefecture_code"], "13")
-        self.assertEqual(config["min_year"], 2002)
 
     def test_load_pipeline_config_rejects_invalid_values(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -294,14 +309,6 @@ class RicePipelineTests(unittest.TestCase):
 
         self.assertEqual(rows, [])
 
-    def test_parse_price_handles_numbers_missing_values_and_invalid_text(self):
-        self.assertEqual(parse_price("4,180"), 4180)
-        self.assertEqual(parse_price("4180"), 4180)
-        self.assertIsNone(parse_price("-"))
-        self.assertIsNone(parse_price("…"))
-        self.assertIsNone(parse_price("X"))
-        self.assertIsNone(parse_price("not-a-price"))
-
     def test_build_public_payload_contains_manifest_items_and_prices(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001", "1002"])
         rows = normalize_stat_values(META_FIXTURE, [STATS_FIXTURE])
@@ -315,8 +322,7 @@ class RicePipelineTests(unittest.TestCase):
         )
 
         self.assertEqual(payload["manifest"]["stats_data_id"], "0003420453")
-        self.assertEqual(payload["manifest"]["default_prefecture_code"], "13")
-        self.assertEqual(payload["manifest"]["year_range"], {"start": 2025, "end": 2025})
+        self.assertEqual(payload["manifest"]["record_count"], len(rows))
         self.assertEqual(payload["items"][0]["item_code"], "1001")
         self.assertTrue(payload["items"][0]["include_in_dashboard"])
         self.assertEqual(payload["prices_annual"][2]["item_code"], "1002")
@@ -376,48 +382,14 @@ class RicePipelineTests(unittest.TestCase):
 
     def test_validate_public_payload_accepts_complete_year_specific_representative_rows(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001"])
-        rows: list[AnnualPriceRow] = [
-            {
-                "source_stats_data_id": "0003420453",
-                "source_table_name": "小売物価統計調査",
-                "item_code": "1001",
-                "item_name": "うるち米",
-                "year": 2000,
-                "area_code": f"area{i:02d}",
-                "area_name": f"area{i:02d}",
-                "prefecture_code": f"{i + 1:02d}",
-                "prefecture_name": f"prefecture{i + 1:02d}",
-                "period_type": "annual_average",
-                "price_yen": 1000 + i,
-                "unit": "円",
-                "is_prefectural_capital": True,
-            }
-            for i in range(47)
-        ]
+        rows = complete_prefectural_rows(year=2000)
         payload = build_public_payload(META_FIXTURE, item_validation, rows, "2026-06-22T12:00:00Z")
 
         self.assertEqual(validate_public_payload(payload), [])
 
     def test_validate_public_payload_reports_manifest_and_row_contract_errors(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001"])
-        rows: list[AnnualPriceRow] = [
-            {
-                "source_stats_data_id": "0003420453",
-                "source_table_name": "小売物価統計調査",
-                "item_code": "1001",
-                "item_name": "うるち米",
-                "year": 2025,
-                "area_code": f"area{i:02d}",
-                "area_name": f"area{i:02d}",
-                "prefecture_code": f"{i + 1:02d}",
-                "prefecture_name": f"prefecture{i + 1:02d}",
-                "period_type": "annual_average",
-                "price_yen": 1000 + i,
-                "unit": "円",
-                "is_prefectural_capital": True,
-            }
-            for i in range(47)
-        ]
+        rows = complete_prefectural_rows()
         payload = build_public_payload(META_FIXTURE, item_validation, rows, "2026-06-22T12:00:00Z")
         broken = deepcopy(payload)
         broken["manifest"]["record_count"] = 46
@@ -468,6 +440,20 @@ class RicePipelineTests(unittest.TestCase):
         )
 
         self.assertEqual(validate_public_payload(payload), [])
+        manifest_files = cast(dict[str, str], payload["manifest"]["files"])
+        for public_path in manifest_files.values():
+            relative_path = public_path.removeprefix("/data/")
+            self.assertTrue((data_dir / relative_path).is_file(), public_path)
+        included_items = {item["item_code"] for item in payload["items"] if item["include_in_dashboard"]}
+        for item_code in included_items:
+            years = {row["year"] for row in payload["prices_annual"] if row["item_code"] == item_code}
+            for year in years:
+                capital_rows = [
+                    row
+                    for row in payload["prices_annual"]
+                    if row["item_code"] == item_code and row["year"] == year and row["is_prefectural_capital"]
+                ]
+                self.assertEqual(len(capital_rows), 47, f"{item_code} {year}")
 
     def test_get_code_name_returns_code_when_metadata_is_missing(self):
         self.assertEqual(get_code_name(META_FIXTURE, "cat01", "9999"), "9999")

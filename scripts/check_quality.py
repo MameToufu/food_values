@@ -49,9 +49,12 @@ def checks(*, fix: bool, fast: bool = False) -> tuple[Check, ...]:
         ("Pyright", ("uvx", pyright_command)),
         *base_checks[2:],
         ("Dashboard npm install", ("npm", "--prefix", DASHBOARD_DIR, "ci")),
-        ("Dashboard type check", ("npm", "--prefix", DASHBOARD_DIR, "run", "lint")),
-        ("Dashboard tests", ("npm", "--prefix", DASHBOARD_DIR, "test")),
+        ("Dashboard lint", ("npm", "--prefix", DASHBOARD_DIR, "run", "lint")),
+        ("Dashboard type check", ("npm", "--prefix", DASHBOARD_DIR, "run", "typecheck")),
+        ("Dashboard unit tests", ("npm", "--prefix", DASHBOARD_DIR, "test")),
         ("Dashboard build", ("npm", "--prefix", DASHBOARD_DIR, "run", "build")),
+        ("Dashboard browser install", ("npm", "--prefix", DASHBOARD_DIR, "exec", "playwright", "install", "chromium")),
+        ("Dashboard smoke tests", ("npm", "--prefix", DASHBOARD_DIR, "run", "test:e2e")),
     )
 
 

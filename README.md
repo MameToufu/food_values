@@ -1,6 +1,6 @@
 # 米価格ダッシュボード
 
-e-Stat の小売物価統計調査から米関連品目の年平均価格を取得し、都道府県代表地点や都市別の価格推移を確認できる静的ダッシュボードです。
+e-Stat の小売物価統計調査から米関連品目の年平均価格を取得し、都道府県代表地点の価格推移と明細を確認できる静的ダッシュボードです。
 
 公開アプリは React/Vite でビルドし、`outputs/rice-dashboard` 配下の静的ファイルとして配信します。データ取得時に使う e-Stat API キーは公開ファイルへ含めません。
 
@@ -8,7 +8,7 @@ e-Stat の小売物価統計調査から米関連品目の年平均価格を取�
 
 - e-Stat の統計表 `0003420453` から米関連品目の年平均価格を整形
 - 「コシヒカリ」と「コシヒカリ以外」の品目を表示対象として収録
-- 都道府県代表地点の推移、都市別データ、公開用 JSON を静的ファイルとして配信
+- 都道府県代表地点の推移、年次明細、公開用 JSON を静的ファイルとして配信
 - Cloudflare Pages、GitHub Pages などの静的ホスティングで運用可能
 - Python の取得・整形パイプラインと、ブラウザだけで動くフロントエンドを分離
 
@@ -125,7 +125,7 @@ Cloudflare Pages の設定例:
 python3 scripts/check_quality.py
 ```
 
-このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、React フロントエンドの依存インストール、型チェック、単体テスト、ビルドが含まれます。Ruff と Pyright は `scripts/check_quality.py` 内でバージョンを固定しています。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
+このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、React フロントエンドの依存インストール、ESLint、TypeScript 型チェック、単体テスト、ビルド、Playwright smoke test が含まれます。Ruff と Pyright は `scripts/check_quality.py` 内でバージョンを固定しています。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
 
 ```bash
 python3 scripts/check_quality.py --fix

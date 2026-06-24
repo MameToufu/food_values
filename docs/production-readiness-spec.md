@@ -21,7 +21,7 @@
 
 - GitHub Actions の品質チェック workflow: `.github/workflows/quality.yml`
 - Python 品質チェック: Ruff、Pyright、単体テスト
-- JavaScript ロジックテスト: `node --test outputs/rice-dashboard/app.test.js`
+- React/Vite 品質チェック: ESLint、TypeScript 型チェック、Node 単体テスト、Vite build
 - 秘密情報チェック: `scripts/check_secrets.py`
 - Cloudflare Pages 向け `_headers`
 - 静的ダッシュボード一式: `outputs/rice-dashboard`
@@ -121,8 +121,8 @@
 - `scripts/check_quality.py`
 - `.github/workflows/quality.yml`
 - `outputs/rice-dashboard/index.html`
-- `outputs/rice-dashboard/app.js`
-- `outputs/rice-dashboard/styles.css`
+- `outputs/rice-dashboard/assets/*.js`
+- `outputs/rice-dashboard/assets/*.css`
 
 #### 実装方針
 
@@ -152,7 +152,7 @@
 
 - `outputs/rice-dashboard/_headers`
 - `outputs/rice-dashboard/index.html`
-- `outputs/rice-dashboard/app.js`
+- `outputs/rice-dashboard/assets/*.js`
 
 #### 実装方針
 
@@ -250,7 +250,7 @@ e-Stat データ更新を手動作業に依存させず、変更履歴と検証�
 - manifest の schema version、record count、year range、files の整合性を検証する。
 - 対象品目が期待通り含まれることを検証する。
 - 価格の異常値や負値を検出する。
-- `dashboard-data.js` と JSON ファイル群の整合性を検証する。
+- `outputs/rice-dashboard/data/*.json` と manifest のファイル一覧の整合性を検証する。
 - 公開ファイルサイズの上限または警告閾値を検討する。
 
 #### 完了条件
@@ -272,7 +272,7 @@ e-Stat データ更新を手動作業に依存させず、変更履歴と検証�
 - Playwright テスト
 - axe-core などの検査ライブラリ
 - `outputs/rice-dashboard/index.html`
-- `outputs/rice-dashboard/styles.css`
+- `outputs/rice-dashboard/assets/*.css`
 
 #### 実装方針
 
