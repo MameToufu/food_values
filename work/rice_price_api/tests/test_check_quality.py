@@ -27,13 +27,15 @@ class CheckQualityTests(unittest.TestCase):
         )
         self.assertEqual(commands["Dashboard smoke tests"], ("npm", "--prefix", dashboard_dir, "run", "test:e2e"))
 
-    def test_fast_checks_skip_heavier_pyright_and_dashboard_react_checks(self):
+    def test_fast_checks_include_dashboard_static_checks_but_skip_heavier_react_checks(self):
         commands = dict(checks(fix=False, fast=True))
+
+        dashboard_dir = "apps/rice-dashboard"
 
         self.assertNotIn("Pyright", commands)
         self.assertNotIn("Dashboard npm install", commands)
-        self.assertNotIn("Dashboard lint", commands)
-        self.assertNotIn("Dashboard type check", commands)
+        self.assertEqual(commands["Dashboard lint"], ("npm", "--prefix", dashboard_dir, "run", "lint"))
+        self.assertEqual(commands["Dashboard type check"], ("npm", "--prefix", dashboard_dir, "run", "typecheck"))
         self.assertNotIn("Dashboard unit tests", commands)
         self.assertNotIn("Dashboard build", commands)
         self.assertNotIn("Dashboard browser install", commands)

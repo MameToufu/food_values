@@ -42,21 +42,21 @@ python3 work/rice_price_api/fetch_estat.py
 python3 scripts/check_quality.py
 ```
 
-Ruff の自動修正と format を実行してから、Pyright、シークレット検査、既存テストまで確認する場合は以下を使います。
+Ruff の自動修正と format を実行してから、Pyright、シークレット検査、既存テスト、React フロントエンドの検証まで確認する場合は以下を使います。
 
 ```bash
 python3 scripts/check_quality.py --fix
 ```
 
-pre-commit と同じ軽量チェックは以下です。
+pre-commit と同じ軽量チェックは以下です。Python 側の軽量チェックに加えて、React/Vite/TypeScript 側の ESLint 警告ゼロ確認と TypeScript 型チェックも実行します。
 
 ```bash
 python3 scripts/check_quality.py --fast
 ```
 
-静的解析は Ruff と Pyright に集約しています。Bandit は Ruff の `S` ルールへ移行し、単独ツールとしては実行しません。
+Python の静的解析は Ruff と Pyright に集約しています。Bandit は Ruff の `S` ルールへ移行し、単独ツールとしては実行しません。React/Vite/TypeScript の静的解析は `apps/rice-dashboard` の ESLint と `tsc --noEmit` で実行し、ESLint の警告も失敗として扱います。
 
-初回のみ Git hooks を有効化してください。以後は通常の `git commit` 時に、軽量品質チェックとコミットメッセージ形式チェックが自動実行されます。既存の `core.hooksPath` がある場合は上書きしないため、必要な場合だけ `--force` を付けます。
+初回のみ Git hooks を有効化してください。以後は通常の `git commit` 時に、軽量品質チェックとコミットメッセージ形式チェックが自動実行されます。React/Vite/TypeScript のコードを変更した場合も、pre-commit で ESLint 警告ゼロと TypeScript 型チェックを確認します。既存の `core.hooksPath` がある場合は上書きしないため、必要な場合だけ `--force` を付けます。
 
 ```bash
 python3 scripts/install_hooks.py
@@ -78,4 +78,4 @@ Cloudflare Pages は `main` を本番デプロイ元として扱うため、`mai
 
 ## フロントエンド
 
-画面表示は `apps/rice-dashboard` の React/Vite フロントエンドで実装します。公開データの正本は引き続き `outputs/rice-dashboard/data` で、React アプリは `/data/*.json` を読み込みます。フロントエンドの ESLint、TypeScript 型チェック、単体テスト、ビルド、Playwright smoke test は `python3 scripts/check_quality.py` の標準チェックに含めます。
+画面表示は `apps/rice-dashboard` の React/Vite フロントエンドで実装します。公開データの正本は引き続き `outputs/rice-dashboard/data` で、React アプリは `/data/*.json` を読み込みます。フロントエンドの ESLint、TypeScript 型チェック、単体テスト、ビルド、Playwright smoke test は `python3 scripts/check_quality.py` の標準チェックに含めます。AI エージェントがフロントエンドコードを作成・更新する場合は、提出前に ESLint と TypeScript 型チェックを実行し、警告を残さないでください。

@@ -41,16 +41,19 @@ def checks(*, fix: bool, fast: bool = False) -> tuple[Check, ...]:
             ),
         ),
     )
+    dashboard_static_checks: tuple[Check, ...] = (
+        ("Dashboard lint", ("npm", "--prefix", DASHBOARD_DIR, "run", "lint")),
+        ("Dashboard type check", ("npm", "--prefix", DASHBOARD_DIR, "run", "typecheck")),
+    )
     if fast:
-        return base_checks
+        return (*base_checks, *dashboard_static_checks)
     return (
         base_checks[0],
         base_checks[1],
         ("Pyright", ("uvx", pyright_command)),
         *base_checks[2:],
         ("Dashboard npm install", ("npm", "--prefix", DASHBOARD_DIR, "ci")),
-        ("Dashboard lint", ("npm", "--prefix", DASHBOARD_DIR, "run", "lint")),
-        ("Dashboard type check", ("npm", "--prefix", DASHBOARD_DIR, "run", "typecheck")),
+        *dashboard_static_checks,
         ("Dashboard unit tests", ("npm", "--prefix", DASHBOARD_DIR, "test")),
         ("Dashboard build", ("npm", "--prefix", DASHBOARD_DIR, "run", "build")),
         ("Dashboard browser install", ("npm", "--prefix", DASHBOARD_DIR, "exec", "playwright", "install", "chromium")),

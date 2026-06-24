@@ -8,7 +8,8 @@
     "build": "node scripts/clean-output.cjs && vite build",
     "preview": "vite preview",
     "clean": "node scripts/clean-output.cjs",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test src/**/*.test.ts",
     "test:e2e": "TMPDIR=/tmp TEMP=/tmp TMP=/tmp playwright test"

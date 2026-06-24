@@ -125,19 +125,19 @@ Cloudflare Pages の設定例:
 python3 scripts/check_quality.py
 ```
 
-このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、React フロントエンドの依存インストール、ESLint、TypeScript 型チェック、単体テスト、ビルド、Playwright smoke test が含まれます。Ruff と Pyright は `scripts/check_quality.py` 内でバージョンを固定しています。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
+このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、React フロントエンドの依存インストール、ESLint、TypeScript 型チェック、単体テスト、ビルド、Playwright smoke test が含まれます。ESLint は警告も失敗として扱うため、React/Vite/TypeScript のコードは警告 0 件まで修正してください。Ruff と Pyright は `scripts/check_quality.py` 内でバージョンを固定しています。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
 
 ```bash
 python3 scripts/check_quality.py --fix
 ```
 
-pre-commit と同じ軽量チェックだけを実行する場合は、次を使います。
+pre-commit と同じ軽量チェックだけを実行する場合は、次を使います。このチェックには React フロントエンドの ESLint 警告ゼロ確認と TypeScript 型チェックも含まれます。
 
 ```bash
 python3 scripts/check_quality.py --fast
 ```
 
-通常の変更は作業ブランチで行い、`python3 scripts/check_quality.py` が成功した状態で Pull Request を作成してください。
+通常の変更は作業ブランチで行い、`python3 scripts/check_quality.py` が成功した状態で Pull Request を作成してください。AI エージェントが React/Vite/TypeScript のコードを作成・更新する場合も、提出前に `npm --prefix apps/rice-dashboard run lint` と `npm --prefix apps/rice-dashboard run typecheck`、またはルートの品質チェックを実行し、警告を残さないでください。
 
 ## データソース
 
