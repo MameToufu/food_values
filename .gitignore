@@ -14,8 +14,8 @@ config.json
 config.local.json
 
 # 依存ライブラリ・仮想環境
-lib/
-libs/
+/lib/
+/libs/
 node_modules/
 vendor/
 .venv/

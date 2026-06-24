@@ -49,13 +49,8 @@ export function DataTable({ data, selectedYear }: DataTableProps) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {sortedData.map((row) => {
-              const diff = (row.price_yen !== null && row.previous_price !== null) 
-                ? row.price_yen - row.previous_price 
-                : null;
-              const ratio = (row.price_yen !== null && row.previous_price !== null && row.previous_price !== 0)
-                ? ((row.price_yen - row.previous_price) / row.previous_price) * 100
-                : null;
-              
+              const diff = row.yoy_diff;
+              const ratio = row.yoy_percent;
               const isSelected = row.year === selectedYear;
 
               return (
