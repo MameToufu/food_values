@@ -1,6 +1,11 @@
 import type { DashboardData, Item, Prefecture, PriceRecord } from "../types";
 
-export interface RankedPriceRecord extends PriceRecord {
+export type PrefecturalPriceRecord = PriceRecord & {
+  prefecture_code: string;
+  prefecture_name: string;
+};
+
+export interface RankedPriceRecord extends PrefecturalPriceRecord {
   price_yen: number;
   is_selected: boolean;
 }
@@ -60,6 +65,10 @@ export function priceValue(row: Pick<PriceRecord, "price_yen">): number {
   return Number(row.price_yen);
 }
 
+export function hasPrefecture(row: PriceRecord): row is PrefecturalPriceRecord {
+  return row.prefecture_code !== null && row.prefecture_name !== null;
+}
+
 export function dashboardItems(items: Item[]): Item[] {
   const included = items.filter((item) => item.include_in_dashboard);
   return included.length > 0 ? included : items;
@@ -74,6 +83,10 @@ export function displayItemName(itemNameOrCode: string | null | undefined): stri
   return itemNameOrCode.replace(/^\d+\s*/, "");
 }
 
+export function displayPrefectureName(prefecture: Pick<Prefecture, "prefecture_name" | "prefecture_code">): string {
+  return prefecture.prefecture_name || prefecture.prefecture_code;
+}
+
 export function nationalAverage(rows: PriceRecord[]): number | null {
   const validRows = rows.filter((row) => isValidPrice(row.price_yen));
   if (validRows.length === 0) return null;
@@ -81,9 +94,10 @@ export function nationalAverage(rows: PriceRecord[]): number | null {
   return total / validRows.length;
 }
 
-export function rankedRows(rows: PriceRecord[]): PriceRecord[] {
+export function rankedRows(rows: PriceRecord[]): PrefecturalPriceRecord[] {
   return rows
     .filter((row) => isValidPrice(row.price_yen))
+    .filter(hasPrefecture)
     .sort((a, b) => {
       const priceDiff = priceValue(b) - priceValue(a);
       if (priceDiff !== 0) return priceDiff;
@@ -103,7 +117,7 @@ export function yoyChange(currentRow: PriceRecord | null | undefined, previousRo
   };
 }
 
-export function highestLowestRows(rows: PriceRecord[]): { highest: PriceRecord | null; lowest: PriceRecord | null } {
+export function highestLowestRows(rows: PriceRecord[]): { highest: PrefecturalPriceRecord | null; lowest: PrefecturalPriceRecord | null } {
   const ranked = rankedRows(rows);
   if (ranked.length === 0) return { highest: null, lowest: null };
   return { highest: ranked[0], lowest: ranked[ranked.length - 1] };
@@ -171,10 +185,11 @@ export function preferredInitialSelection({
 }
 
 export function availableYears(data: DashboardData): number[] {
-  if (data.manifest.year_range) {
+  const yearRange = data.manifest.year_range;
+  if (yearRange) {
     return Array.from(
-      { length: data.manifest.year_range.end - data.manifest.year_range.start + 1 },
-      (_, index) => data.manifest.year_range.end - index,
+      { length: yearRange.end - yearRange.start + 1 },
+      (_, index) => yearRange.end - index,
     );
   }
   return [...new Set(data.prices.map((row) => Number(row.year)))].sort((a, b) => b - a);

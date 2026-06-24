@@ -4,10 +4,11 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from work.rice_price_api.rice_pipeline import (
     DEFAULT_PIPELINE_CONFIG_PATH,
+    PUBLIC_DATA_SCHEMA_PATH,
     AnnualPriceRow,
     JsonObject,
     PublicPayload,
@@ -20,6 +21,7 @@ from work.rice_price_api.rice_pipeline import (
     prefecture_for_area_year,
     validate_master_data,
     validate_public_payload,
+    validate_public_payload_schema,
 )
 
 META_FIXTURE: JsonObject = {
@@ -387,21 +389,48 @@ class RicePipelineTests(unittest.TestCase):
 
         self.assertEqual(validate_public_payload(payload), [])
 
+    def test_public_payload_schema_accepts_nullable_public_fields(self):
+        item_validation = find_item_candidates(META_FIXTURE, ["1001"])
+        payload = build_public_payload(META_FIXTURE, item_validation, [], "2026-06-22T12:00:00Z")
+
+        errors = validate_public_payload_schema(payload)
+
+        self.assertTrue(PUBLIC_DATA_SCHEMA_PATH.is_file())
+        self.assertEqual(errors, [])
+
+    def test_public_payload_schema_rejects_unknown_fields_and_type_mismatches(self):
+        item_validation = find_item_candidates(META_FIXTURE, ["1001"])
+        payload = build_public_payload(
+            META_FIXTURE,
+            item_validation,
+            complete_prefectural_rows(),
+            "2026-06-22T12:00:00Z",
+        )
+        broken = deepcopy(payload)
+        broken["manifest"]["year_range"] = {"start": "2024", "end": 2025}  # type: ignore[typeddict-item]
+        broken["items"][0]["unexpected"] = True  # type: ignore[typeddict-unknown-key]
+
+        errors = validate_public_payload_schema(broken)
+
+        self.assertTrue(any("manifest.year_range.start" in error for error in errors))
+        self.assertTrue(any("items.0.unexpected" in error for error in errors))
+
     def test_validate_public_payload_reports_manifest_and_row_contract_errors(self):
         item_validation = find_item_candidates(META_FIXTURE, ["1001"])
         rows = complete_prefectural_rows()
         payload = build_public_payload(META_FIXTURE, item_validation, rows, "2026-06-22T12:00:00Z")
         broken = deepcopy(payload)
-        broken["manifest"]["record_count"] = 46
-        broken["manifest"]["year_range"] = {"start": 2024, "end": 2025}
-        broken["manifest"]["target_items"] = ["9999"]
-        broken["manifest"]["files"]["items"] = "/data/items-v2.json"
-        broken["prices_annual"][0]["source_stats_data_id"] = "other"
-        broken["prices_annual"][0]["unit"] = ""
-        broken["prices_annual"][1]["year"] = 2026
-        broken["prices_annual"][2]["prefecture_code"] = "99"
-        broken["prices_annual"][3]["price_yen"] = math.nan
-        broken["prices_annual"].append(deepcopy(broken["prices_annual"][4]))
+        broken_json = cast(Any, broken)
+        broken_json["manifest"]["record_count"] = 46
+        broken_json["manifest"]["year_range"] = {"start": 2024, "end": 2025}
+        broken_json["manifest"]["target_items"] = ["9999"]
+        broken_json["manifest"]["files"]["items"] = "/data/items-v2.json"
+        broken_json["prices_annual"][0]["source_stats_data_id"] = "other"
+        broken_json["prices_annual"][0]["unit"] = ""
+        broken_json["prices_annual"][1]["year"] = 2026
+        broken_json["prices_annual"][2]["prefecture_code"] = "99"
+        broken_json["prices_annual"][3]["price_yen"] = math.nan
+        broken_json["prices_annual"].append(deepcopy(broken_json["prices_annual"][4]))
 
         errors = validate_public_payload(broken)
 

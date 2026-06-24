@@ -7,7 +7,7 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatPrice(price: number | null | undefined): string {
   if (price === null || price === undefined || Number.isNaN(price)) return 'データなし';
-  return `${price.toLocaleString()}円`;
+  return `${Math.round(price).toLocaleString()}円`;
 }
 
 export function formatDiff(diff: number | null | undefined): string {

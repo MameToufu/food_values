@@ -1,11 +1,18 @@
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
-const projectRoot = path.resolve(__dirname, '../..');
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = path.resolve(configDir, '../..');
 const outputDir = path.resolve(projectRoot, 'outputs/rice-dashboard');
 const outputDataDir = path.resolve(outputDir, 'data');
+
+export function isSafeOutputDataPath(baseDir: string, filePath: string): boolean {
+  const relativePath = path.relative(baseDir, filePath);
+  return relativePath !== '' && !relativePath.startsWith('..') && !path.isAbsolute(relativePath);
+}
 
 function serveOutputData(): Plugin {
   return {
@@ -13,10 +20,16 @@ function serveOutputData(): Plugin {
     configureServer(server) {
       server.middlewares.use('/data', (request, response, next) => {
         const requestUrl = new URL(request.url ?? '/', 'http://localhost');
-        const relativePath = decodeURIComponent(requestUrl.pathname).replace(/^\/+/, '');
+        let relativePath: string;
+        try {
+          relativePath = decodeURIComponent(requestUrl.pathname).replace(/^\/+/, '');
+        } catch {
+          next();
+          return;
+        }
         const filePath = path.resolve(outputDataDir, relativePath);
 
-        if (!filePath.startsWith(outputDataDir) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+        if (!isSafeOutputDataPath(outputDataDir, filePath) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
           next();
           return;
         }

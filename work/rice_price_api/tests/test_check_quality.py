@@ -27,6 +27,14 @@ class CheckQualityTests(unittest.TestCase):
         )
         self.assertEqual(commands["Dashboard smoke tests"], ("npm", "--prefix", dashboard_dir, "run", "test:e2e"))
 
+    def test_includes_public_json_type_generation_check(self):
+        commands = dict(checks(fix=False))
+
+        self.assertEqual(
+            commands["Public JSON type generation"],
+            (sys.executable, "scripts/generate_public_types.py", "--check"),
+        )
+
     def test_fast_checks_include_dashboard_static_checks_but_skip_heavier_react_checks(self):
         commands = dict(checks(fix=False, fast=True))
 

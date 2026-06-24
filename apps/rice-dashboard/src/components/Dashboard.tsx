@@ -4,6 +4,7 @@ import {
   buildDashboardViewModel,
   dashboardItems,
   displayItemName,
+  displayPrefectureName,
   preferredInitialSelection,
 } from '../lib/dashboardCalculations';
 import { fetchDashboardData } from '../lib/api';
@@ -131,7 +132,7 @@ export function Dashboard() {
           >
             {data.prefectures.map(pref => (
               <option key={pref.prefecture_code} value={pref.prefecture_code} className="bg-white text-slate-800">
-                {pref.prefecture_name} ({pref.prefecture_code})
+                {displayPrefectureName(pref)}
               </option>
             ))}
           </select>
@@ -210,7 +211,7 @@ export function Dashboard() {
                 <div className="flex flex-col gap-2 text-base font-normal">
                   <div className="flex justify-between items-center bg-orange-50 border border-orange-100 px-2.5 py-1.5 rounded-md">
                     <span className="text-orange-700 text-xs font-bold px-1.5 py-0.5 bg-orange-200/50 rounded">最高</span>
-                    <span className="text-sm font-bold text-orange-900">{calculatedData.highestPref?.prefecture_name.replace(/(都|府|県)$/, '') || '-'}</span>
+                    <span className="text-sm font-bold text-orange-900">{calculatedData.highestPref?.prefecture_name?.replace(/(都|府|県)$/, '') || '-'}</span>
                     <div className="flex items-baseline gap-0.5">
                       <span className="font-mono text-sm text-orange-900 font-bold">{calculatedData.highestPref?.price_yen ? Math.round(calculatedData.highestPref.price_yen).toLocaleString() : '-'}</span>
                       {calculatedData.highestPref?.price_yen && <span className="text-[10px] text-orange-800 font-bold">円</span>}
@@ -218,7 +219,7 @@ export function Dashboard() {
                   </div>
                   <div className="flex justify-between items-center bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-md">
                     <span className="text-blue-700 text-xs font-bold px-1.5 py-0.5 bg-blue-200/50 rounded">最安</span>
-                    <span className="text-sm font-bold text-blue-900">{calculatedData.lowestPref?.prefecture_name.replace(/(都|府|県)$/, '') || '-'}</span>
+                    <span className="text-sm font-bold text-blue-900">{calculatedData.lowestPref?.prefecture_name?.replace(/(都|府|県)$/, '') || '-'}</span>
                     <div className="flex items-baseline gap-0.5">
                       <span className="font-mono text-sm text-blue-900 font-bold">{calculatedData.lowestPref?.price_yen ? Math.round(calculatedData.lowestPref.price_yen).toLocaleString() : '-'}</span>
                       {calculatedData.lowestPref?.price_yen && <span className="text-[10px] text-blue-800 font-bold">円</span>}

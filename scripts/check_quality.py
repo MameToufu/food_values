@@ -27,6 +27,7 @@ def checks(*, fix: bool, fast: bool = False) -> tuple[Check, ...]:
     base_checks: tuple[Check, ...] = (
         ("Ruff lint", ruff_lint),
         ("Ruff format", ruff_format),
+        ("Public JSON type generation", (sys.executable, "scripts/generate_public_types.py", "--check")),
         ("Secret check", (sys.executable, "scripts/check_secrets.py")),
         (
             "Unit tests",

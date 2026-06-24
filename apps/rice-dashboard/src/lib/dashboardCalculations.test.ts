@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  availableYears,
   averageByYear,
   displayItemName,
+  displayPrefectureName,
   highestLowestRows,
   preferredInitialSelection,
   recentRowsThroughYear,
   tableRowsForPrefecture,
   yoyChange,
 } from "./dashboardCalculations";
-import type { PriceRecord } from "../types";
+import type { DashboardData, PriceRecord } from "../types";
 
 function price(overrides: Partial<PriceRecord>): PriceRecord {
   return {
@@ -75,9 +77,45 @@ test("preferredInitialSelection chooses latest year, item 01001, and Tokyo when 
   assert.deepEqual(result, { itemCode: "01001", year: 2025, prefectureCode: "13" });
 });
 
+test("availableYears falls back to price rows when manifest year_range is null", () => {
+  const data: DashboardData = {
+    manifest: {
+      schema_version: "1.0.0",
+      retrieved_at: "2026-06-22T12:00:00Z",
+      generated_at: "2026-06-22T12:01:00Z",
+      stats_data_id: "0003420453",
+      source_table_name: "小売物価統計調査",
+      source_url: "https://www.e-stat.go.jp/dbview?sid=0003420453",
+      default_prefecture_code: null,
+      target_items: ["rice"],
+      year_range: null,
+      record_count: 3,
+      files: {
+        manifest: "/data/manifest.json",
+        items: "/data/items.json",
+        prefectures: "/data/prefectures.json",
+        prices_annual: "/data/prices.annual.json",
+        representative_areas: "/data/representative_areas.json",
+      },
+      notes: [],
+    },
+    items: [],
+    prefectures: [],
+    representativeAreas: [],
+    prices: [price({ year: 2024 }), price({ year: 2022 }), price({ year: 2024 })],
+  };
+
+  assert.deepEqual(availableYears(data), [2024, 2022]);
+});
+
 test("displayItemName removes item code and shortens rice item labels", () => {
   assert.equal(displayItemName("1001 うるち米(単一原料米,「コシヒカリ」)"), "うるち米（コシヒカリ）");
   assert.equal(displayItemName("1002 うるち米(単一原料米,「コシヒカリ」以外)"), "うるち米（コシヒカリ以外）");
+});
+
+test("displayPrefectureName shows only the prefecture name without code", () => {
+  assert.equal(displayPrefectureName({ prefecture_name: "北海道", prefecture_code: "01" }), "北海道");
+  assert.equal(displayPrefectureName({ prefecture_name: "", prefecture_code: "13" }), "13");
 });
 
 test("recentRowsThroughYear limits trend rows to the latest five years through selected year", () => {

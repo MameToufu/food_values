@@ -3,10 +3,25 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import re
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, TypedDict, cast
+
+from work.rice_price_api.generated.public_data_schema import (
+    PUBLIC_DATA_SCHEMA,
+    AnnualPriceRow,
+    ManifestFiles,
+    PublicItem,
+    PublicManifest,
+    PublicPayload,
+    PublicPrefecture,
+    PublicRepresentativeArea,
+)
+from work.rice_price_api.generated.public_data_schema import (
+    PUBLIC_DATA_SCHEMA_PATH as GENERATED_PUBLIC_DATA_SCHEMA_PATH,
+)
 
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 type JsonObject = dict[str, JsonValue]
@@ -27,22 +42,6 @@ class RepresentativeAreaHistoryRow(TypedDict):
     note: str
 
 
-class PublicPrefecture(TypedDict):
-    prefecture_code: str
-    prefecture_name: str
-    capital_city: str
-    current_representative_area_code: str
-
-
-class PublicRepresentativeArea(TypedDict):
-    prefecture_code: str
-    prefecture_name: str
-    area_code: str
-    valid_from_year: int
-    valid_to_year: int | None
-    note: str
-
-
 class ItemValidation(TypedDict):
     item_code: str
     item_name: str | None
@@ -54,67 +53,6 @@ class ItemValidation(TypedDict):
     is_primary_target: bool
     include_in_dashboard: bool
     note: str
-
-
-class PublicItem(TypedDict):
-    item_code: str
-    item_name: str | None
-    validation_status: Literal["found", "missing"]
-    is_primary_target: bool
-    include_in_dashboard: bool
-    note: str
-
-
-class AnnualPriceRow(TypedDict):
-    source_stats_data_id: str
-    source_table_name: str
-    item_code: str
-    item_name: str
-    area_code: str
-    area_name: str
-    prefecture_code: str | None
-    prefecture_name: str | None
-    year: int
-    period_type: Literal["annual_average"]
-    price_yen: int | float | None
-    unit: str
-    is_prefectural_capital: bool
-
-
-class YearRange(TypedDict):
-    start: int
-    end: int
-
-
-class ManifestFiles(TypedDict):
-    manifest: str
-    items: str
-    prefectures: str
-    prices_annual: str
-    representative_areas: str
-
-
-class PublicManifest(TypedDict):
-    schema_version: str
-    retrieved_at: str
-    generated_at: str
-    stats_data_id: str
-    source_table_name: str
-    source_url: str
-    default_prefecture_code: str | None
-    target_items: list[str]
-    year_range: YearRange | None
-    record_count: int
-    files: ManifestFiles
-    notes: list[str]
-
-
-class PublicPayload(TypedDict):
-    manifest: PublicManifest
-    items: list[PublicItem]
-    prefectures: list[PublicPrefecture]
-    representative_areas: list[PublicRepresentativeArea]
-    prices_annual: list[AnnualPriceRow]
 
 
 class PipelineConfig(TypedDict):
@@ -134,6 +72,7 @@ MODULE_DIR = Path(__file__).resolve().parent
 DEFAULT_PIPELINE_CONFIG_PATH = MODULE_DIR / "config.example.json"
 PREFECTURES_PATH = MODULE_DIR / "master_data" / "prefectures.json"
 REPRESENTATIVE_AREA_HISTORY_PATH = MODULE_DIR / "master_data" / "representative_area_history.json"
+PUBLIC_DATA_SCHEMA_PATH = GENERATED_PUBLIC_DATA_SCHEMA_PATH
 
 
 def read_json(path: Path) -> JsonValue:
@@ -661,8 +600,133 @@ def build_public_payload(
     }
 
 
-def validate_public_payload(payload: PublicPayload) -> list[str]:
+def schema_path(parts: list[str]) -> str:
+    return ".".join(parts) if parts else "$"
+
+
+def resolve_schema_ref(schema: JsonObject, ref: str) -> JsonObject:
+    if not ref.startswith("#/"):
+        raise ValueError(f"Unsupported JSON Schema ref: {ref}")
+    current: object = schema
+    for part in ref.removeprefix("#/").split("/"):
+        if not isinstance(current, dict):
+            raise ValueError(f"Invalid JSON Schema ref: {ref}")
+        current = current[part]
+    if not isinstance(current, dict):
+        raise ValueError(f"JSON Schema ref does not point to an object: {ref}")
+    return cast(JsonObject, current)
+
+
+def json_type_matches(value: object, expected_type: str) -> bool:
+    if expected_type == "null":
+        return value is None
+    if expected_type == "boolean":
+        return isinstance(value, bool)
+    if expected_type == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected_type == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if expected_type == "string":
+        return isinstance(value, str)
+    if expected_type == "array":
+        return isinstance(value, list)
+    if expected_type == "object":
+        return isinstance(value, dict)
+    raise ValueError(f"Unsupported JSON Schema type: {expected_type}")
+
+
+def validate_json_schema_value(
+    value: object,
+    schema_node: JsonObject,
+    root_schema: JsonObject,
+    path_parts: list[str] | None = None,
+) -> list[str]:
+    path_parts = path_parts or []
     errors: list[str] = []
+
+    ref = schema_node.get("$ref")
+    if isinstance(ref, str):
+        return validate_json_schema_value(value, resolve_schema_ref(root_schema, ref), root_schema, path_parts)
+
+    any_of = schema_node.get("anyOf")
+    if isinstance(any_of, list):
+        collected_errors: list[str] = []
+        for option in any_of:
+            if not isinstance(option, dict):
+                continue
+            option_errors = validate_json_schema_value(value, cast(JsonObject, option), root_schema, path_parts)
+            if not option_errors:
+                return []
+            collected_errors.extend(option_errors)
+        return collected_errors or [f"{schema_path(path_parts)} does not match any allowed schema"]
+
+    expected_type = schema_node.get("type")
+    if isinstance(expected_type, str) and not json_type_matches(value, expected_type):
+        return [f"{schema_path(path_parts)} must be {expected_type}"]
+
+    if "const" in schema_node and value != schema_node["const"]:
+        errors.append(f"{schema_path(path_parts)} must be {schema_node['const']!r}")
+
+    enum_values = schema_node.get("enum")
+    if isinstance(enum_values, list) and value not in enum_values:
+        errors.append(f"{schema_path(path_parts)} must be one of {enum_values!r}")
+
+    if isinstance(value, str):
+        min_length = schema_node.get("minLength")
+        if isinstance(min_length, int) and len(value) < min_length:
+            errors.append(f"{schema_path(path_parts)} must have length >= {min_length}")
+        pattern = schema_node.get("pattern")
+        if isinstance(pattern, str) and re.fullmatch(pattern, value) is None:
+            errors.append(f"{schema_path(path_parts)} must match {pattern!r}")
+
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        minimum = schema_node.get("minimum")
+        if isinstance(minimum, int | float) and value < minimum:
+            errors.append(f"{schema_path(path_parts)} must be >= {minimum}")
+
+    if isinstance(value, list):
+        item_schema = schema_node.get("items")
+        if isinstance(item_schema, dict):
+            for index, item in enumerate(value):
+                errors.extend(
+                    validate_json_schema_value(
+                        item,
+                        cast(JsonObject, item_schema),
+                        root_schema,
+                        [*path_parts, str(index)],
+                    )
+                )
+
+    if isinstance(value, dict):
+        properties = schema_node.get("properties")
+        object_properties = cast(dict[str, JsonObject], properties) if isinstance(properties, dict) else {}
+        required = schema_node.get("required")
+        if isinstance(required, list):
+            errors.extend(
+                f"{schema_path([*path_parts, key])} is required"
+                for key in required
+                if isinstance(key, str) and key not in value
+            )
+        if schema_node.get("additionalProperties") is False:
+            errors.extend(
+                f"{schema_path([*path_parts, str(key)])} is not allowed"
+                for key in value
+                if key not in object_properties
+            )
+        for key, property_schema in object_properties.items():
+            if key in value:
+                errors.extend(validate_json_schema_value(value[key], property_schema, root_schema, [*path_parts, key]))
+
+    return errors
+
+
+def validate_public_payload_schema(payload: object) -> list[str]:
+    schema = cast(JsonObject, PUBLIC_DATA_SCHEMA)
+    return validate_json_schema_value(payload, schema, schema)
+
+
+def validate_public_payload(payload: PublicPayload) -> list[str]:
+    errors = validate_public_payload_schema(payload)
     manifest = payload["manifest"]
     prices = payload["prices_annual"]
     items = payload["items"]
