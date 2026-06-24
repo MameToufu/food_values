@@ -2,7 +2,7 @@
 
 e-Stat の小売物価統計調査から米関連品目の年平均価格を取得し、都道府県代表地点や都市別の価格推移を確認できる静的ダッシュボードです。
 
-公開アプリは `outputs/rice-dashboard` 配下の HTML、CSS、JavaScript、JSON だけで動作します。データ取得時に使う e-Stat API キーは公開ファイルへ含めません。
+公開アプリは React/Vite でビルドし、`outputs/rice-dashboard` 配下の静的ファイルとして配信します。データ取得時に使う e-Stat API キーは公開ファイルへ含めません。
 
 ## 特長
 
@@ -14,9 +14,22 @@ e-Stat の小売物価統計調査から米関連品目の年平均価格を取�
 
 ## デモ
 
-公開デモ URL は未設定です。ローカルでは次のコマンドで同じ静的ファイルを確認できます。
+公開デモ URL は未設定です。React 開発サーバーで確認する場合は次のコマンドを使います。
 
 ```bash
+cd apps/rice-dashboard
+npm ci
+npm run dev
+```
+
+ブラウザで `http://localhost:3000` を開いてください。
+
+ビルド済みの静的ファイルを確認する場合は、先にビルドしてから配信します。
+
+```bash
+cd apps/rice-dashboard
+npm run build
+cd ../..
 python3 -m http.server 8787 --directory outputs/rice-dashboard
 ```
 
@@ -27,6 +40,7 @@ python3 -m http.server 8787 --directory outputs/rice-dashboard
 ```text
 outputs/rice-dashboard/      公開対象の静的ダッシュボード
 outputs/rice-dashboard/data/ 公開用に整形済みの JSON データ
+apps/rice-dashboard/         React/Vite フロントエンドソース
 work/rice_price_api/         e-Stat 取得・整形パイプライン
 scripts/                     品質チェック、Git hooks、シークレット検査
 docs/                        ローカル管理の設計メモ、レビュー資料
@@ -90,16 +104,16 @@ python3 work/rice_price_api/fetch_estat.py
 
 公開 JSON には e-Stat API キーを含めません。データを再利用する場合は、コードライセンスとは別に e-Stat 由来データの利用条件を確認してください。
 
-`docs/` はローカル管理の設計資料置き場として扱い、原則 Git 管理・公開対象にしません。公開が必要な説明は、この README と各サブディレクトリの README に集約します。
+`apps/rice-dashboard` は v2.0 フロントエンドの正式なソースです。`docs/` 配下はローカル管理の設計資料置き場として扱います。公開が必要な説明は、この README と各サブディレクトリの README に集約します。
 
 ## 静的ホスティングへのデプロイ
 
-`outputs/rice-dashboard` を公開ディレクトリとして指定してください。ビルドコマンドは不要です。
+React フロントエンドをビルドし、`outputs/rice-dashboard` を公開ディレクトリとして指定してください。
 
 Cloudflare Pages の設定例:
 
 - Production branch: `main`
-- Build command: なし
+- Build command: `cd apps/rice-dashboard && npm ci && npm run build`
 - Build output directory: `outputs/rice-dashboard`
 - Root directory: repository root
 
@@ -111,7 +125,7 @@ Cloudflare Pages の設定例:
 python3 scripts/check_quality.py
 ```
 
-このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、ダッシュボード JavaScript テストが含まれます。Ruff と Pyright は `scripts/check_quality.py` 内でバージョンを固定しています。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
+このチェックには Ruff、Pyright、シークレット検査、Python 単体テスト、React フロントエンドの依存インストール、型チェック、単体テスト、ビルドが含まれます。Ruff と Pyright は `scripts/check_quality.py` 内でバージョンを固定しています。Ruff の自動修正と format を実行する場合は次のコマンドを使います。
 
 ```bash
 python3 scripts/check_quality.py --fix

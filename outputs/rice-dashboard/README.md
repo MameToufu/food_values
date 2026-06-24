@@ -1,10 +1,23 @@
 # 米価格ダッシュボード
 
-Cloudflare Pages 向けの静的ダッシュボードです。
+Cloudflare Pages 向けの静的ダッシュボードです。UI は `apps/rice-dashboard` の React/Vite ソースから生成します。
 
 ## ローカルプレビュー
 
+React 開発サーバーで確認する場合:
+
 ```bash
+cd apps/rice-dashboard
+npm ci
+npm run dev
+```
+
+ビルド済み静的ファイルで確認する場合:
+
+```bash
+cd apps/rice-dashboard
+npm run build
+cd ../..
 python3 -m http.server 8787 --directory outputs/rice-dashboard
 ```
 
@@ -12,11 +25,11 @@ python3 -m http.server 8787 --directory outputs/rice-dashboard
 
 ## Cloudflare Pages
 
-デプロイ対象の静的ディレクトリには `outputs/rice-dashboard` を指定します。V1 の静的プロトタイプではビルドコマンドは不要です。
+デプロイ対象の静的ディレクトリには `outputs/rice-dashboard` を指定します。
 
 公開アプリは `/data/*.json` 配下のファイルだけを読み込みます。e-Stat API を直接呼び出さないため、`E_STAT_APP_ID` は公開されません。
 
-GitHub 連携で運用する場合は、Production branch に `main`、Build output directory に `outputs/rice-dashboard` を指定します。`feature/*` ブランチや Pull Request は Cloudflare Pages の preview deploy として表示確認します。
+GitHub 連携で運用する場合は、Production branch に `main`、Build command に `cd apps/rice-dashboard && npm ci && npm run build`、Build output directory に `outputs/rice-dashboard` を指定します。`feature/*` ブランチや Pull Request は Cloudflare Pages の preview deploy として表示確認します。
 
 ## 公開 JSON
 

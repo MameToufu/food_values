@@ -9,7 +9,8 @@ from pathlib import Path
 Command = tuple[str, ...]
 Check = tuple[str, Command]
 RUFF_VERSION = "0.15.18"
-PYRIGHT_VERSION = "1.1.403"
+PYRIGHT_VERSION = "1.1.410"
+DASHBOARD_DIR = "apps/rice-dashboard"
 
 
 def project_root() -> Path:
@@ -47,7 +48,10 @@ def checks(*, fix: bool, fast: bool = False) -> tuple[Check, ...]:
         base_checks[1],
         ("Pyright", ("uvx", pyright_command)),
         *base_checks[2:],
-        ("Dashboard JS tests", ("node", "--test", "outputs/rice-dashboard/app.test.js")),
+        ("Dashboard npm install", ("npm", "--prefix", DASHBOARD_DIR, "ci")),
+        ("Dashboard type check", ("npm", "--prefix", DASHBOARD_DIR, "run", "lint")),
+        ("Dashboard tests", ("npm", "--prefix", DASHBOARD_DIR, "test")),
+        ("Dashboard build", ("npm", "--prefix", DASHBOARD_DIR, "run", "build")),
     )
 
 

@@ -2,161 +2,16 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>米価格ダッシュボード</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="e-Stat 小売物価統計調査に基づく米価格ダッシュボード" />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./styles.css" />
+    <title>米価格ダッシュボード</title>
+    <script type="module" crossorigin src="/assets/index-4ydDJ2sq.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-CajFGCQ0.js">
+    <link rel="modulepreload" crossorigin href="/assets/charts-Kqr6Dur5.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-Br7enEse.css">
   </head>
   <body>
-    <header class="dashboardHeader">
-      <div class="headerTop">
-        <div class="brandBlock">
-          <p class="eyebrow">e-Stat 小売物価統計調査</p>
-          <h1>米価格ダッシュボード</h1>
-        </div>
-        <div class="source">
-          <a id="sourceLink" class="sourceButton" href="https://www.e-stat.go.jp/dbview?sid=0003420453" target="_blank" rel="noreferrer"
-            >e-Stat Source</a
-          >
-          <span id="updatedAt">データ取得日を確認中</span>
-        </div>
-      </div>
-
-      <div class="filterBar" aria-label="表示条件">
-        <div class="filterTitle">
-          <span class="filterMark" aria-hidden="true"></span>
-          <span>表示条件</span>
-        </div>
-        <label>
-          品目
-          <select id="itemSelect"></select>
-        </label>
-        <label>
-          年
-          <select id="yearSelect"></select>
-        </label>
-        <label>
-          都道府県
-          <select id="prefectureSelect"></select>
-        </label>
-        <p class="filterNotice">
-          本ダッシュボードのデータは、総務省統計局「小売物価統計調査」の公開データに基づいています。
-        </p>
-      </div>
-    </header>
-
-    <main class="layout">
-      <section class="summary" aria-label="分析サマリー">
-        <article class="metricCard primary">
-          <span class="metricLabel" id="selectedPriceLabel">選択都道府県の平均価格</span>
-          <strong class="metricValue xl" id="selectedPrice">-</strong>
-          <p class="metricSub" id="selectedPriceSub">データを読み込み中</p>
-          <p class="metricDelta" id="selectedPriceDelta">-</p>
-        </article>
-        <article class="metricCard">
-          <span class="metricLabel">全国順位</span>
-          <strong class="metricValue" id="nationalRank">-</strong>
-          <p class="metricSub" id="nationalRankSub">高い順</p>
-        </article>
-        <article class="metricCard">
-          <span class="metricLabel">前年比</span>
-          <strong class="metricValue emphasis" id="yoyDelta">-</strong>
-          <p class="metricSub" id="yoyDeltaSub">前年データなし</p>
-        </article>
-        <article class="metricCard splitMetric">
-          <div class="splitMetricRow">
-            <div>
-              <span class="metricLabel">最高値</span>
-              <strong class="splitValue" id="highestPrice">-</strong>
-            </div>
-            <span class="locationBadge" id="highestPriceSub">-</span>
-          </div>
-          <div class="splitMetricRow low">
-            <div>
-              <span class="metricLabel">最安値</span>
-              <strong class="splitValue" id="lowestPrice">-</strong>
-            </div>
-            <span class="locationBadge" id="lowestPriceSub">-</span>
-          </div>
-        </article>
-      </section>
-
-      <div class="chartGrid">
-        <section class="panel comparisonPanel">
-          <div class="panelHeader">
-            <div>
-              <h2 id="barTitle">都道府県別 価格比較</h2>
-              <p id="barDescription">選択年の県庁所在地価格を高い順に比較します。</p>
-            </div>
-          </div>
-          <div id="barChart" class="chart" role="img" aria-label="都道府県別価格比較グラフ"></div>
-        </section>
-
-        <section class="panel trendPanel">
-          <div class="panelHeader">
-            <div>
-              <h2 id="lineTitle">価格推移</h2>
-              <p id="lineDescription">選択都道府県と全国平均の年平均価格推移です。</p>
-            </div>
-          </div>
-          <div class="legend" aria-hidden="true">
-            <span><i class="legendLine selected"></i><span id="selectedLegendLabel">選択都道府県</span></span>
-            <span><i class="legendLine average"></i>全国平均</span>
-          </div>
-          <div id="lineChart" class="chart line" role="img" aria-label="選択都道府県と全国平均の時系列グラフ"></div>
-        </section>
-      </div>
-
-      <section class="panel tablePanel">
-        <div class="panelHeader">
-          <div>
-            <h2>データ表（県庁所在地データ）</h2>
-            <p id="tableDescription">選択都道府県の年平均価格を新しい順に表示します。</p>
-          </div>
-        </div>
-        <div class="tableWrap">
-          <div class="tableHeaderWrap" aria-hidden="true">
-            <table class="dataTable">
-              <colgroup>
-                <col class="yearCol" />
-                <col class="itemCol" />
-                <col class="prefectureCol" />
-                <col class="areaCol" />
-                <col class="priceCol" />
-                <col class="deltaCol" />
-              </colgroup>
-              <tr>
-                <th>年</th>
-                <th>品目</th>
-                <th>都道府県</th>
-                <th>代表地点</th>
-                <th>価格</th>
-                <th>前年比</th>
-              </tr>
-            </table>
-          </div>
-          <div class="tableBodyWrap">
-            <table class="dataTable" aria-label="県庁所在地データ">
-              <colgroup>
-                <col class="yearCol" />
-                <col class="itemCol" />
-                <col class="prefectureCol" />
-                <col class="areaCol" />
-                <col class="priceCol" />
-                <col class="deltaCol" />
-              </colgroup>
-              <tbody id="priceTable"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer>
-      <span id="dataStatus">データを読み込み中</span>
-    </footer>
-
-    <script src="./data/dashboard-data.js"></script>
-    <script src="./app.js"></script>
+    <div id="root"></div>
   </body>
 </html>

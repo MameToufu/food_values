@@ -76,6 +76,6 @@ Cloudflare Pages は `main` を本番デプロイ元として扱うため、`mai
 
 `prices.annual.json` の価格は、都道府県全体平均ではなく都道府県代表地点価格です。ダッシュボード上の平均は 47 都道府県代表地点の単純平均であり、人口加重平均や全国統計値ではありません。`min_year=2002` により 2002 年以降を公開対象にしていますが、除外理由は現時点ではコード上から断定できません。
 
-## 今回対象外の表示関連タスク
+## フロントエンド
 
-画面表示・レイアウト・DOM・CSS・アクセシビリティに影響する変更は今回実装しません。具体的には、画面上の文言変更、代表地点名の表示、グラフ・テーブル・カード文言の調整、`app.js` の描画ロジック分割、URL クエリ初期選択、HTML meta、favicon、CSP、Playwright E2E、JS/CSS/HTML lint、フロントエンド安全化は別作業として扱います。
+画面表示は `apps/rice-dashboard` の React/Vite フロントエンドで実装します。公開データの正本は引き続き `outputs/rice-dashboard/data` で、React アプリは `/data/*.json` を読み込みます。フロントエンドの型チェック、単体テスト、ビルドは `python3 scripts/check_quality.py` の標準チェックに含めます。
